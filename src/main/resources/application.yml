@@ -1,0 +1,76 @@
+server:
+  port: ${SERVER_PORT:8080}
+  servlet:
+    encoding:
+      charset: UTF-8
+      force: true
+
+spring:
+  application:
+    name: ai-triage
+  datasource:
+    url: jdbc:h2:file:./data/aitriage;MODE=MySQL;DATABASE_TO_LOWER=TRUE;NON_KEYWORDS=DATE,VALUE;DB_CLOSE_ON_EXIT=FALSE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    properties:
+      hibernate.jdbc.time_zone: Asia/Shanghai
+  jackson:
+    default-property-inclusion: non_null
+    time-zone: Asia/Shanghai
+  task:
+    execution:
+      pool:
+        core-size: 4
+        max-size: 8
+        queue-capacity: 200
+
+security:
+  # 生产环境必须通过环境变量 AITRIAGE_ENC_KEY 注入 32 字节 Base64 密钥，并与数据分离保管。
+  encryption-key: ${AITRIAGE_ENC_KEY:JEsviVwuwUsjho1NXe+ku8r4ePkWf9hh1rOKL4a6U/E=}
+
+ai:
+  model:
+    # local: 本地确定性要素抽取/语义分析/生成引擎（第一版默认，等价于模型通道）
+    # off:   模拟模型服务不可用，降级为规则通道
+    mode: ${AITRIAGE_MODEL_MODE:local}
+
+triage:
+  max-rounds: 5
+  emergency:
+    hospital-address: "本院急诊科：门诊楼一层东侧（演示地址：XX市XX区健康路1号）"
+    route: "到院后由南门进入，沿门诊楼东侧急救通道直达急诊科；急救车辆由南门专用通道进入。"
+    precautions:
+      - "疑似心梗：保持静卧，避免自行走动，等待急救人员到场。"
+      - "疑似卒中：记录发病时间，不要自行服药或进食。"
+      - "大量出血：用干净敷料直接压迫止血，尽快呼叫急救。"
+
+his:
+  timeout-ms: 3000
+  retry: 2
+  breaker:
+    failure-threshold: 10
+    open-seconds: 300
+  degraded-notice: "号源同步服务暂不可用，当前展示缓存号源，可能不准确；提交预约时将再次校验。"
+
+appointment:
+  idempotency-required: true
+  no-show:
+    window-days: 30
+    threshold: 3
+    restrict-days: 30
+  open-window:
+    NORMAL: 3
+    EXPERT: 7
+    SPECIAL: 7
+
+logging:
+  level:
+    root: INFO
+    com.aitriage: INFO
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%thread] %logger{36} - %msg%n"

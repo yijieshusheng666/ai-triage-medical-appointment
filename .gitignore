@@ -1,0 +1,27 @@
+# ---- Java / Maven ----
+target/
+*.class
+*.jar
+*.war
+*.iml
+
+# ---- IDE / 系统 ----
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# ---- 运行环境与日志 ----
+*.log
+.env
+.env.*
+!.env.example
+keys/
+data/
+*.db
+*.mv.db
+*.trace.db
+
+# ---- 临时文件与工作区数据 ----
+.workbuddy/
+.tmp*

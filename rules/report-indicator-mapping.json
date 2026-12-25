@@ -1,0 +1,147 @@
+{
+  "version": "1.0.0",
+  "disclaimer": "请以医师诊断为准",
+  "indicators": [
+    {
+      "match": ["肌钙蛋白I", "肌钙蛋白T", "hs-cTnI", "cTnI", "cTnT"],
+      "standard": "TROPONIN",
+      "name": "肌钙蛋白",
+      "criticalHigh": 0.5,
+      "high": "{name}为{value}{unit}，高于参考范围（{ref}）。该指标与心肌损伤相关，升高时需要由医师结合胸闷、胸痛等症状及其他检查进一步判断。",
+      "low": "{name}为{value}{unit}，低于参考范围（{ref}），通常需结合其他检查由医师判断。"
+    },
+    {
+      "match": ["空腹血糖", "血糖", "GLU"],
+      "standard": "GLUCOSE",
+      "name": "血糖",
+      "criticalHigh": 16.7,
+      "criticalLow": 3.0,
+      "high": "{name}为{value}{unit}，高于参考范围（{ref}）。血糖升高可能与饮食、应激或糖代谢异常有关，需由医师结合其他检查判断。",
+      "low": "{name}为{value}{unit}，低于参考范围（{ref}）。低血糖可能引起心慌、出汗、乏力，需尽快由医师评估。"
+    },
+    {
+      "match": ["白细胞", "白细胞计数", "WBC"],
+      "standard": "WBC",
+      "name": "白细胞计数",
+      "high": "{name}为{value}{unit}，高于参考范围（{ref}）。该指标与感染、炎症或应激反应有关，需结合发热等症状由医师判断。",
+      "low": "{name}为{value}{unit}，低于参考范围（{ref}）。该指标偏低时需结合其他血细胞指标由医师评估。"
+    },
+    {
+      "match": ["血红蛋白", "HGB", "Hb"],
+      "standard": "HGB",
+      "name": "血红蛋白",
+      "high": "{name}为{value}{unit}，高于参考范围（{ref}），需结合饮水、居住海拔等因素由医师判断。",
+      "low": "{name}为{value}{unit}，低于参考范围（{ref}）。血红蛋白偏低提示血液携氧能力可能下降，需由医师结合其他检查判断原因。"
+    },
+    {
+      "match": ["血小板", "血小板计数", "PLT"],
+      "standard": "PLT",
+      "name": "血小板计数",
+      "high": "{name}为{value}{unit}，高于参考范围（{ref}），需由医师结合凝血相关检查判断。",
+      "low": "{name}为{value}{unit}，低于参考范围（{ref}）。血小板与凝血功能相关，偏低时需由医师评估出血风险。"
+    },
+    {
+      "match": ["丙氨酸氨基转移酶", "谷丙转氨酶", "ALT"],
+      "standard": "ALT",
+      "name": "丙氨酸氨基转移酶",
+      "high": "{name}为{value}{unit}，高于参考范围（{ref}）。该指标与肝细胞状态相关，需结合饮酒、药物、病毒性肝炎等因素由医师判断。",
+      "low": "{name}为{value}{unit}，低于参考范围（{ref}），一般需结合其他肝功能指标由医师判断。"
+    },
+    {
+      "match": ["天冬氨酸氨基转移酶", "谷草转氨酶", "AST"],
+      "standard": "AST",
+      "name": "天冬氨酸氨基转移酶",
+      "high": "{name}为{value}{unit}，高于参考范围（{ref}）。该指标与肝细胞及肌肉状态相关，需由医师结合其他检查判断。",
+      "low": "{name}为{value}{unit}，低于参考范围（{ref}），一般需结合其他指标由医师判断。"
+    },
+    {
+      "match": ["肌酐", "CREA", "Cr"],
+      "standard": "CREA",
+      "name": "肌酐",
+      "high": "{name}为{value}{unit}，高于参考范围（{ref}）。该指标与肾脏排泄功能相关，需结合饮水、运动及既往肾病由医师判断。",
+      "low": "{name}为{value}{unit}，低于参考范围（{ref}），需结合肌肉量等因素由医师判断。"
+    },
+    {
+      "match": ["总胆固醇", "TC", "CHOL"],
+      "standard": "TC",
+      "name": "总胆固醇",
+      "high": "{name}为{value}{unit}，高于参考范围（{ref}）。血脂与心血管风险相关，需由医师结合整体情况评估。",
+      "low": "{name}为{value}{unit}，低于参考范围（{ref}），需结合营养状况由医师判断。"
+    },
+    {
+      "match": ["低密度脂蛋白", "LDL"],
+      "standard": "LDL",
+      "name": "低密度脂蛋白胆固醇",
+      "high": "{name}为{value}{unit}，高于参考范围（{ref}）。该指标与动脉粥样硬化风险相关，需由医师结合血压、血糖等综合评估。",
+      "low": "{name}为{value}{unit}，低于参考范围（{ref}），一般需结合其他血脂指标由医师判断。"
+    },
+    {
+      "match": ["甘油三酯", "TG"],
+      "standard": "TG",
+      "name": "甘油三酯",
+      "high": "{name}为{value}{unit}，高于参考范围（{ref}）。该指标与饮食、代谢相关，需由医师结合其他血脂指标评估。",
+      "low": "{name}为{value}{unit}，低于参考范围（{ref}），一般需结合营养状况由医师判断。"
+    },
+    {
+      "match": ["尿酸", "UA"],
+      "standard": "UA",
+      "name": "尿酸",
+      "high": "{name}为{value}{unit}，高于参考范围（{ref}）。尿酸与嘌呤代谢相关，需结合关节症状由医师判断。",
+      "low": "{name}为{value}{unit}，低于参考范围（{ref}），一般需结合其他检查由医师判断。"
+    },
+    {
+      "match": ["促甲状腺激素", "TSH"],
+      "standard": "TSH",
+      "name": "促甲状腺激素",
+      "high": "{name}为{value}{unit}，高于参考范围（{ref}）。该指标与甲状腺功能相关，需内分泌科结合其他甲状腺指标判断。",
+      "low": "{name}为{value}{unit}，低于参考范围（{ref}）。该指标与甲状腺功能相关，需内分泌科结合其他指标判断。"
+    },
+    {
+      "match": ["血钾", "钾", "K"],
+      "standard": "K",
+      "name": "血钾",
+      "criticalHigh": 6.0,
+      "criticalLow": 2.5,
+      "high": "{name}为{value}{unit}，高于参考范围（{ref}）。血钾明显升高可能影响心律，需尽快由医师处理。",
+      "low": "{name}为{value}{unit}，低于参考范围（{ref}）。血钾偏低可能引起乏力或心律异常，需由医师评估。"
+    },
+    {
+      "match": ["血钠", "钠", "Na"],
+      "standard": "NA",
+      "name": "血钠",
+      "criticalLow": 120,
+      "criticalHigh": 160,
+      "high": "{name}为{value}{unit}，高于参考范围（{ref}），需由医师结合饮水与肾功能判断。",
+      "low": "{name}为{value}{unit}，低于参考范围（{ref}）。血钠明显偏低可能影响意识状态，需尽快由医师评估。"
+    },
+    {
+      "match": ["C反应蛋白", "CRP"],
+      "standard": "CRP",
+      "name": "C反应蛋白",
+      "high": "{name}为{value}{unit}，高于参考范围（{ref}）。该指标与感染或炎症反应有关，需结合症状由医师判断。",
+      "low": "{name}为{value}{unit}，低于参考范围（{ref}），一般需结合其他指标由医师判断。"
+    },
+    {
+      "match": ["糖化血红蛋白", "HbA1c"],
+      "standard": "HBA1C",
+      "name": "糖化血红蛋白",
+      "high": "{name}为{value}{unit}，高于参考范围（{ref}）。该指标反映近一段时间平均血糖水平，需内分泌科评估。",
+      "low": "{name}为{value}{unit}，低于参考范围（{ref}），需结合贫血等因素由医师判断。"
+    },
+    {
+      "match": ["利钠肽", "BNP", "NT-proBNP"],
+      "standard": "BNP",
+      "name": "利钠肽",
+      "criticalHigh": 500,
+      "high": "{name}为{value}{unit}，高于参考范围（{ref}）。该指标与心脏负荷相关，需结合气促、水肿等表现由医师判断。",
+      "low": "{name}为{value}{unit}，低于参考范围（{ref}），一般需结合其他检查由医师判断。"
+    },
+    {
+      "match": ["D-二聚体", "D二聚体", "D-Dimer"],
+      "standard": "DDIMER",
+      "name": "D-二聚体",
+      "high": "{name}为{value}{unit}，高于参考范围（{ref}）。该指标与凝血和纤溶活跃有关，需由医师结合具体情况判断。",
+      "low": "{name}为{value}{unit}，低于参考范围（{ref}），一般需结合其他凝血指标由医师判断。"
+    }
+  ]
+}

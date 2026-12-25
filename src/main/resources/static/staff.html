@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="基于AI智能问诊与导诊的智慧医疗预约系统 - 院内端">
+    <title>智慧医疗 · 院内端</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%230d7268'/%3E%3Cpath d='M12 6v12M6 12h12' stroke='white' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="/app.css">
+    <link rel="stylesheet" href="/staff.css">
+</head>
+<body class="staff">
+<div class="console">
+    <aside class="side">
+        <div class="side__brand">
+            <span class="side__mark" aria-hidden="true">
+                <svg class="ic" viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg>
+            </span>
+            <div>智慧医疗<small>院内端控制台</small></div>
+        </div>
+
+        <nav class="side__nav" aria-label="院内端导航">
+            <button type="button" data-tab="schedules" aria-current="page">
+                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg>
+                排班与号源
+            </button>
+            <button type="button" data-tab="patients">
+                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c1-3.6 3.8-5.5 7-5.5s6 1.9 7 5.5M16.5 4.8a3.5 3.5 0 0 1 0 6.4M18.5 14.8c1.9.8 3.2 2.6 3.7 5.2"/></svg>
+                预约患者
+            </button>
+            <button type="button" data-tab="reports">
+                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7zM14 3v5h5M10 13h7M10 17h5"/></svg>
+                报告查看
+            </button>
+            <button type="button" data-tab="stats">
+                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg>
+                统计报表
+            </button>
+            <button type="button" data-tab="config" hidden>
+                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.4 8.2-8 9-4.6-.8-8-4-8-9V6z"/></svg>
+                接口与模型配置
+            </button>
+        </nav>
+
+        <div class="side__foot">
+            演示账号：医师取医师列表 ID，分诊台 201，门诊管理 301，系统管理员 401。
+            <br><a href="/">返回患者端</a>
+        </div>
+    </aside>
+
+    <div class="main">
+        <header class="topbar">
+            <h1 id="pageTitle">排班与号源</h1>
+            <div class="topbar__tools">
+                <label for="roleSelect">演示角色</label>
+                <select id="roleSelect" class="select">
+                    <option value="DOCTOR">医师</option>
+                    <option value="NURSE">门诊护士/分诊台</option>
+                    <option value="MANAGER">门诊管理人员</option>
+                    <option value="ADMIN">系统管理员</option>
+                </select>
+                <select id="doctorSelect" class="select" aria-label="选择医师"></select>
+            </div>
+        </header>
+
+        <div class="content">
+            <div id="roleNotice" class="note"></div>
+
+            <section id="panel-schedules" class="panel">
+                <div class="card">
+                    <div class="filters" id="scheduleToolbar">
+                        <div class="field" id="deptFilterWrap">
+                            <label class="label" for="staffDept">科室</label>
+                            <select id="staffDept" class="select"></select>
+                        </div>
+                        <div class="field">
+                            <label class="label" for="staffDate">日期</label>
+                            <input type="date" id="staffDate" class="input">
+                        </div>
+                        <button type="button" class="btn btn-ghost btn-sm" id="loadSchedulesBtn">查询号源</button>
+                    </div>
+                    <div id="staffScheduleList" class="list"></div>
+                </div>
+            </section>
+
+            <section id="panel-patients" class="panel" hidden>
+                <div class="card">
+                    <div class="card-head">
+                        <h2 class="card-title">预约患者</h2>
+                        <button type="button" class="btn btn-ghost btn-sm" id="refreshStaffAppointments">
+                            <svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 4v4h-4"/></svg>
+                            刷新
+                        </button>
+                    </div>
+                    <p class="small muted" style="margin-bottom: var(--sp-3);">医师仅可见本人接诊患者的预约与导诊记录；分诊台与门诊管理可见本院预约状态，不可见报告内容。</p>
+                    <div id="staffAppointmentList" class="list"></div>
+                </div>
+            </section>
+
+            <section id="panel-reports" class="panel" hidden>
+                <div class="card">
+                    <div class="card-head">
+                        <h2 class="card-title">报告查看</h2>
+                    </div>
+                    <p class="small muted" style="margin-bottom: var(--sp-3);">医师仅可查看本人接诊患者的报告；报告查看与解读查看均记录审计日志。</p>
+                    <div class="filters">
+                        <div class="field">
+                            <label class="label" for="staffReportVisitor">选择患者</label>
+                            <select id="staffReportVisitor" class="select"></select>
+                        </div>
+                        <button type="button" class="btn btn-ghost btn-sm" id="loadStaffReports">查询报告</button>
+                    </div>
+                    <div id="staffReportList" class="list"></div>
+                </div>
+                <div class="card" id="staffReportDetailCard" hidden>
+                    <div class="card-head">
+                        <h2 class="card-title">报告详情</h2>
+                    </div>
+                    <div id="staffReportDetail"></div>
+                </div>
+            </section>
+
+            <section id="panel-stats" class="panel" hidden>
+                <div class="card">
+                    <div class="card-head">
+                        <h2 class="card-title">统计报表</h2>
+                    </div>
+                    <div class="filters">
+                        <div class="field">
+                            <label class="label" for="statsFrom">开始日期</label>
+                            <input type="date" id="statsFrom" class="input">
+                        </div>
+                        <div class="field">
+                            <label class="label" for="statsTo">结束日期</label>
+                            <input type="date" id="statsTo" class="input">
+                        </div>
+                        <button type="button" class="btn btn-ghost btn-sm" id="loadStatsBtn">查询统计</button>
+                    </div>
+                    <div id="staffStats"></div>
+                </div>
+            </section>
+
+            <section id="panel-config" class="panel" hidden>
+                <div class="card">
+                    <div class="card-head">
+                        <h2 class="card-title">接口与模型配置</h2>
+                    </div>
+                    <p class="small">系统管理员具备接口与模型配置权限（文档表 2-2）。本版配置通过外部文件与环境变量管理，不在页面中开放敏感配置的在线编辑：</p>
+                    <ul class="config-list">
+                        <li>急诊规则库：<code>rules/emergency-rules.json</code>（修改后即时生效，重启不影响版本记录）</li>
+                        <li>科室症状映射：<code>rules/department-mapping.json</code></li>
+                        <li>报告指标映射：<code>rules/report-indicator-mapping.json</code></li>
+                        <li>提示词模板：<code>rules/prompts/*.md</code></li>
+                        <li>加密密钥：环境变量 <code>AITRIAGE_ENC_KEY</code></li>
+                        <li>模型模式：环境变量 <code>AITRIAGE_MODEL_MODE</code>（local/off）</li>
+                    </ul>
+                    <p class="small muted" style="margin-top: var(--sp-3);">系统管理员无患者病历查看权，不能访问报告内容。</p>
+                </div>
+            </section>
+        </div>
+    </div>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<dialog id="adviceDialog" aria-labelledby="adviceTitle">
+    <div class="dialog-head">
+        <h2 id="adviceTitle">填写复诊建议</h2>
+    </div>
+    <div class="dialog-body">
+        <p class="small muted" id="advicePatient"></p>
+        <div class="field" style="margin-top: var(--sp-3);">
+            <label class="label" for="adviceText">复诊建议</label>
+            <textarea id="adviceText" class="textarea" placeholder="例如：建议两周后复查，如症状加重请及时就诊。"></textarea>
+        </div>
+        <div class="field" style="margin-top: var(--sp-3);">
+            <label class="label" for="adviceHint">建议复诊时间</label>
+            <input id="adviceHint" class="input" placeholder="例如：两周内">
+        </div>
+        <div class="dialog-actions">
+            <button type="button" class="btn btn-ghost" data-close-dialog="adviceDialog">取消</button>
+            <button type="button" class="btn" id="submitAdvice">提交建议</button>
+        </div>
+    </div>
+</dialog>
+
+<script src="/staff.js"></script>
+</body>
+</html>

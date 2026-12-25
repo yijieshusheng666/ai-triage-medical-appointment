@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#ffffff">
+    <meta name="description" content="基于AI智能问诊与导诊的智慧医疗预约系统 - 患者端">
+    <title>智慧医疗 · 患者端</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%230d7268'/%3E%3Cpath d='M12 6v12M6 12h12' stroke='white' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="/app.css">
+    <link rel="stylesheet" href="/patient.css">
+</head>
+<body>
+<header class="appbar">
+    <div class="appbar__inner">
+        <a class="brand" href="#home" data-go="home">
+            <span class="brand__mark" aria-hidden="true">
+                <svg class="ic" viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg>
+            </span>
+            <span class="brand__text">智慧医疗</span>
+            <span class="brand__sub">先问诊导诊，再预约挂号</span>
+        </a>
+
+        <nav class="tabbar" aria-label="患者端主导航">
+            <button type="button" data-tab="home" aria-current="page">
+                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 10.5 12 3.5l8.5 7M5.5 9.2V20h13V9.2M10 20v-5.5h4V20"/></svg>
+                <span>首页</span>
+            </button>
+            <button type="button" data-tab="triage">
+                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M9 9.5h6M9 12.5h4"/></svg>
+                <span>问诊</span>
+            </button>
+            <button type="button" data-tab="booking">
+                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg>
+                <span>挂号</span>
+            </button>
+            <button type="button" data-tab="mine">
+                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20c1.2-3.6 4.2-5.5 7.5-5.5s6.3 1.9 7.5 5.5"/></svg>
+                <span>我的</span>
+            </button>
+        </nav>
+
+        <div class="account">
+            <span class="avatar avatar-sm" id="accountAvatar" aria-hidden="true">患</span>
+            <label class="sr-only" for="patientSelect">切换演示患者</label>
+            <select id="patientSelect" class="select account__select" aria-describedby="patientHint">
+                <option value="1">患者1 · 张伟</option>
+                <option value="2">患者2 · 王强</option>
+                <option value="3">患者3 · 赵敏</option>
+            </select>
+            <span id="patientHint" class="sr-only">切换演示患者账号，用于验证权限与家属代约</span>
+        </div>
+    </div>
+</header>
+
+<main class="page">
+    <!-- ============ 首页 ============ -->
+    <section id="panel-home" class="panel" aria-labelledby="homeTitle">
+        <div class="hero">
+            <p class="hero__hello" id="homeHello">你好</p>
+            <h1 class="hero__title" id="homeTitle">今天想咨询什么？</h1>
+        </div>
+
+        <div class="entry-cards">
+            <button type="button" class="entry entry--primary" data-go="triage">
+                <span class="entry__badge" aria-hidden="true">
+                    <svg class="ic ic-lg" viewBox="0 0 24 24"><path d="M12 3.5l1.9 4.8 4.8 1.9-4.8 1.9L12 17l-1.9-4.9-4.8-1.9 4.8-1.9z"/><path d="M18.5 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>
+                </span>
+                <span class="entry__title">AI 智能问诊</span>
+                <span class="entry__desc">用一句话描述不适，AI 追问后推荐就诊科室与紧迫度</span>
+                <span class="entry__cta">开始问诊
+                    <svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                </span>
+            </button>
+            <button type="button" class="entry" data-go="booking">
+                <span class="entry__badge" aria-hidden="true">
+                    <svg class="ic ic-lg" viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg>
+                </span>
+                <span class="entry__title">预约挂号</span>
+                <span class="entry__desc">按科室、医生查看号源，在线预约当日或未来时段</span>
+                <span class="entry__cta">去挂号
+                    <svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                </span>
+            </button>
+        </div>
+
+        <div class="quick" role="group" aria-label="常用服务">
+            <button type="button" data-quick="reports">
+                <span class="quick__icon" aria-hidden="true">
+                    <svg class="ic" viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H7zM14 3v5h5M10 13h7M10 17h5"/></svg>
+                </span>
+                检查报告
+            </button>
+            <button type="button" data-quick="appointments">
+                <span class="quick__icon" aria-hidden="true">
+                    <svg class="ic" viewBox="0 0 24 24"><path d="M4 7h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4zM13 7v10"/></svg>
+                </span>
+                我的预约
+            </button>
+            <button type="button" data-quick="visitors">
+                <span class="quick__icon" aria-hidden="true">
+                    <svg class="ic" viewBox="0 0 24 24"><path d="M9.5 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c1-3.6 3.8-5.5 7-5.5s6 1.9 7 5.5M16.5 4.8a3.5 3.5 0 0 1 0 6.4M18.5 14.8c1.9.8 3.2 2.6 3.7 5.2"/></svg>
+                </span>
+                就诊人
+            </button>
+            <button type="button" data-quick="depts">
+                <span class="quick__icon" aria-hidden="true">
+                    <svg class="ic" viewBox="0 0 24 24"><path d="M4 21V8.5L12 3l8 5.5V21M9.5 21v-5h5v5M12 8v4M10 10h4"/></svg>
+                </span>
+                科室导航
+            </button>
+        </div>
+
+        <div class="card section-gap">
+            <div class="card-head">
+                <h2 class="card-title">
+                    <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3.5 2"/></svg>
+                    近期就诊
+                </h2>
+                <button type="button" class="btn btn-ghost btn-sm" data-quick="appointments">全部预约</button>
+            </div>
+            <div id="homeNext" aria-live="polite"></div>
+        </div>
+
+        <div class="note section-gap">
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5M12 8v.5"/></svg>
+            <span>本系统提供的科室推荐与紧迫度提示属于就医引导，不构成医学诊断，不能替代医师判断；请以医师诊断为准，系统不提供用药建议。紧急情况请立即拨打 120。</span>
+        </div>
+    </section>
+
+    <!-- ============ 智能问诊 ============ -->
+    <section id="panel-triage" class="panel" hidden aria-labelledby="triageTitle">
+        <div class="card chat-card">
+            <div class="chat-head">
+                <h1 class="chat-head__title" id="triageTitle">
+                    <span class="avatar avatar-sm avatar-ai" aria-hidden="true">
+                        <svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M12 3.5l1.9 4.8 4.8 1.9-4.8 1.9L12 17l-1.9-4.9-4.8-1.9 4.8-1.9z"/></svg>
+                    </span>
+                    AI 智能问诊
+                </h1>
+                <span class="tag tag-brand" id="roundBadge" hidden>第 1/5 轮</span>
+                <div class="chat-head__visitor">
+                    <label for="triageVisitor">就诊人</label>
+                    <select id="triageVisitor" class="select"></select>
+                </div>
+            </div>
+
+            <div class="note chat-disclaimer">
+                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.4 8.2-8 9-4.6-.8-8-4-8-9V6z"/></svg>
+                <span>AI 建议属于就医引导，不构成医学诊断；请以医师诊断为准，系统不提供用药建议。</span>
+            </div>
+
+            <div id="chat" class="chat" aria-live="polite" aria-label="问诊对话记录"></div>
+
+            <div id="collected" class="collected" hidden></div>
+            <div id="options" class="options" hidden></div>
+
+            <form class="composer" id="composer" autocomplete="off">
+                <label class="sr-only" for="answerInput">输入内容</label>
+                <textarea id="answerInput" class="textarea" rows="1"
+                          placeholder="用一句话描述主要不适，例如：这两天胸口闷，爬楼特别喘"></textarea>
+                <button type="button" class="btn btn-ghost btn-icon" id="voiceBtn" aria-label="语音输入">
+                    <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+                </button>
+                <button type="submit" class="btn" id="sendAnswer">发送</button>
+            </form>
+            <p class="composer__hint" id="composerHint">按 Enter 发送，Shift + Enter 换行；最多追问 5 轮。</p>
+            <p class="composer__hint" id="voiceHint" hidden>当前浏览器不支持语音识别，可继续使用文字输入。</p>
+        </div>
+
+        <div class="card" id="triageResultCard" hidden>
+            <div class="card-head">
+                <h2 class="card-title">
+                    <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V8.5L12 3l8 5.5V21M9.5 21v-5h5v5M12 8v4M10 10h4"/></svg>
+                    导诊建议
+                </h2>
+                <button type="button" class="btn btn-ghost btn-sm" id="restartTriage">重新问诊</button>
+            </div>
+            <div id="triageResult" aria-live="polite"></div>
+        </div>
+    </section>
+
+    <!-- ============ 预约挂号 ============ -->
+    <section id="panel-booking" class="panel" hidden aria-labelledby="bookingTitle">
+        <h1 class="sr-only" id="bookingTitle">预约挂号</h1>
+        <ol class="steps" id="bookingSteps" aria-label="挂号步骤">
+            <li data-step="dept" aria-current="step"><span class="step-dot">1</span>选择科室</li>
+            <li data-step="doctor"><span class="step-dot">2</span>选择医生</li>
+            <li data-step="slot"><span class="step-dot">3</span>选择时段</li>
+        </ol>
+
+        <div id="triageLinkNotice" class="note" hidden style="margin-bottom: var(--sp-3);"></div>
+
+        <div class="booking-layout">
+            <div>
+                <div class="card" id="deptCard">
+                    <div class="card-head">
+                        <h2 class="card-title">
+                            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V8.5L12 3l8 5.5V21M9.5 21v-5h5v5M12 8v4M10 10h4"/></svg>
+                            选择科室
+                        </h2>
+                    </div>
+                    <div class="picked" id="deptPicked" hidden>
+                        <span class="picked__label">已选科室</span>
+                        <strong id="deptPickedName"></strong>
+                        <button type="button" class="btn btn-ghost btn-sm" id="changeDept">更换</button>
+                    </div>
+                    <div class="search">
+                        <svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4.2-4.2"/></svg>
+                        <label class="sr-only" for="deptSearch">搜索科室</label>
+                        <input id="deptSearch" class="input" placeholder="搜索科室名称，如 心血管">
+                    </div>
+                    <div id="deptTree" aria-label="科室列表"></div>
+                </div>
+
+                <div class="card" id="doctorCard" hidden>
+                    <div class="card-head">
+                        <h2 class="card-title">
+                            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20c1.2-3.6 4.2-5.5 7.5-5.5s6.3 1.9 7.5 5.5"/></svg>
+                            选择医生
+                        </h2>
+                        <span class="tag tag-brand" id="doctorDeptName"></span>
+                    </div>
+                    <div class="picked" id="doctorPicked" hidden>
+                        <span class="picked__label">已选医生</span>
+                        <strong id="doctorPickedName"></strong>
+                        <button type="button" class="btn btn-ghost btn-sm" id="changeDoctor">更换</button>
+                    </div>
+                    <div id="doctorList" class="list" aria-label="医生列表"></div>
+                </div>
+            </div>
+
+            <div>
+                <div class="card" id="slotCard" hidden>
+                    <div class="card-head">
+                        <h2 class="card-title">
+                            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3.5 2"/></svg>
+                            选择就诊时段
+                        </h2>
+                        <span class="tag tag-neutral" id="slotDoctorName"></span>
+                    </div>
+                    <div id="scheduleNotice" class="note note-warn" hidden style="margin-bottom: var(--sp-3);"></div>
+                    <div id="dateStrip" class="date-strip" role="group" aria-label="可选日期"></div>
+                    <div id="scheduleList" class="slot-list" aria-label="号源列表"></div>
+                    <p class="xs muted" style="margin-top: var(--sp-3);">普通号提前 3 天开放，专家号与特需号提前 7 天开放；号源来自院内系统缓存，提交时实时校验。</p>
+                </div>
+
+                <div class="card" id="credentialCard" hidden>
+                    <div class="card-head">
+                        <h2 class="card-title">
+                            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4zM13 7v10"/></svg>
+                            就诊凭证
+                        </h2>
+                    </div>
+                    <div id="credential" aria-live="polite"></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ============ 我的 ============ -->
+    <section id="panel-mine" class="panel" hidden aria-label="我的">
+        <div class="card" style="margin-bottom: var(--sp-3);">
+            <div class="row" style="justify-content: space-between; flex-wrap: nowrap;">
+                <div class="grow">
+                    <div class="card-title" style="font-size: var(--fs-md);">关怀模式</div>
+                    <div class="xs muted">放大字号与按钮，方便老年用户阅读和点击</div>
+                </div>
+                <button type="button" class="btn btn-ghost btn-sm" id="elderToggle" aria-pressed="false">开启</button>
+            </div>
+        </div>
+
+        <div class="segmented" role="tablist" aria-label="我的服务">
+            <button type="button" role="tab" data-sub="appointments" aria-selected="true">我的预约</button>
+            <button type="button" role="tab" data-sub="reports" aria-selected="false">检查报告</button>
+            <button type="button" role="tab" data-sub="visitors" aria-selected="false">就诊人</button>
+        </div>
+
+        <div id="sub-appointments" class="subpanel" role="tabpanel">
+            <div class="card">
+                <div class="card-head">
+                    <h2 class="card-title">我的预约</h2>
+                    <button type="button" class="btn btn-ghost btn-sm" id="refreshAppointments">
+                        <svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 4v4h-4"/></svg>
+                        刷新
+                    </button>
+                </div>
+                <div id="appointmentFilters" class="filters" role="group" aria-label="按状态筛选"></div>
+                <div id="appointmentList" class="list" aria-live="polite"></div>
+            </div>
+        </div>
+
+        <div id="sub-reports" class="subpanel" role="tabpanel" hidden>
+            <div class="card">
+                <div class="card-head">
+                    <h2 class="card-title">检查检验报告</h2>
+                    <button type="button" class="btn btn-ghost btn-sm" id="refreshReports">
+                        <svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 4v4h-4"/></svg>
+                        刷新
+                    </button>
+                </div>
+                <div class="field" style="margin-bottom: var(--sp-3);">
+                    <label class="label" for="reportVisitor">选择就诊人</label>
+                    <select id="reportVisitor" class="select"></select>
+                </div>
+                <div id="reportList" class="list" aria-live="polite"></div>
+            </div>
+            <div class="card" id="reportDetailCard" hidden>
+                <div class="card-head">
+                    <h2 class="card-title">报告详情</h2>
+                </div>
+                <div id="reportDetail" aria-live="polite"></div>
+            </div>
+            <div class="card" id="reportReadingCard" hidden>
+                <div class="card-head">
+                    <h2 class="card-title">通俗解读</h2>
+                </div>
+                <div id="reportReading" aria-live="polite"></div>
+            </div>
+        </div>
+
+        <div id="sub-visitors" class="subpanel" role="tabpanel" hidden>
+            <div class="card">
+                <div class="card-head">
+                    <h2 class="card-title">就诊人管理</h2>
+                </div>
+                <p class="small muted" style="margin-bottom: var(--sp-3);">一个账号最多绑定 5 名就诊人。姓名、证件号、手机号经三要素校验后加密存储，页面仅展示脱敏信息。</p>
+                <div id="visitorList" class="list" aria-live="polite"></div>
+            </div>
+            <div class="card">
+                <div class="card-head">
+                    <h2 class="card-title">绑定新就诊人</h2>
+                </div>
+                <div class="stack">
+                    <div class="field">
+                        <label class="label" for="visitorName">姓名</label>
+                        <input id="visitorName" class="input" autocomplete="name" maxlength="30">
+                    </div>
+                    <div class="field">
+                        <label class="label" for="visitorRelation">与本人关系</label>
+                        <select id="visitorRelation" class="select">
+                            <option value="SELF">本人</option>
+                            <option value="SPOUSE">配偶</option>
+                            <option value="CHILD">子女</option>
+                            <option value="PARENT">父母</option>
+                            <option value="OTHER">其他家属</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label class="label" for="visitorIdCard">证件号（18 位身份证）</label>
+                        <input id="visitorIdCard" class="input" inputmode="text" maxlength="18" autocomplete="off">
+                    </div>
+                    <div class="field">
+                        <label class="label" for="visitorPhone">手机号</label>
+                        <input id="visitorPhone" class="input" inputmode="tel" maxlength="11" autocomplete="tel">
+                    </div>
+                    <button type="button" class="btn btn-block" id="bindVisitor">提交实名绑定</button>
+                </div>
+            </div>
+        </div>
+    </section>
+</main>
+
+<footer class="page-foot">
+    本系统为教学演示实现；AI 导诊建议仅供参考，请以医师诊断为准。紧急情况请立即拨打 120。
+    <a href="/staff.html">院内端入口</a>
+</footer>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<dialog id="emergencyDialog" aria-labelledby="emergencyDialogTitle">
+    <div class="dialog-head">
+        <h2 id="emergencyDialogTitle">确认仍要预约门诊？</h2>
+    </div>
+    <div class="dialog-body">
+        <div class="note note-danger">
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l9 16H3zM12 10v4M12 17.5v.5"/></svg>
+            <span>系统已识别到急诊指征。急诊指征下继续预约门诊可能延误诊治。建议立即前往急诊或拨打 120。</span>
+        </div>
+        <p class="small muted" style="margin-top: var(--sp-3);">如您仍选择预约门诊，系统会记录本次二次确认，并在医师端展示导诊记录。</p>
+        <div class="dialog-actions">
+            <button type="button" class="btn btn-ghost" data-close-dialog="emergencyDialog">返回急救指引</button>
+            <button type="button" class="btn btn-danger" id="confirmEmergencyBooking">我已知晓风险，仍要预约门诊</button>
+        </div>
+    </div>
+</dialog>
+
+<dialog id="bookDialog" aria-labelledby="bookDialogTitle">
+    <div class="dialog-head">
+        <h2 id="bookDialogTitle">确认预约</h2>
+    </div>
+    <div class="dialog-body">
+        <div id="bookSummary" class="stack"></div>
+        <div class="field" style="margin-top: var(--sp-3);">
+            <label class="label" for="bookVisitor">就诊人</label>
+            <select id="bookVisitor" class="select"></select>
+        </div>
+        <div id="emergencyConfirmWrap" class="note note-danger check" hidden style="margin-top: var(--sp-3);">
+            <input type="checkbox" id="emergencyConfirm">
+            <label for="emergencyConfirm">我已了解急诊风险，仍要预约门诊（本次确认将记录入库）</label>
+        </div>
+        <div class="dialog-actions">
+            <button type="button" class="btn btn-ghost" data-close-dialog="bookDialog">取消</button>
+            <button type="button" class="btn" id="confirmBook">提交预约</button>
+        </div>
+    </div>
+</dialog>
+
+<dialog id="rescheduleDialog" aria-labelledby="rescheduleTitle">
+    <div class="dialog-head">
+        <h2 id="rescheduleTitle">选择新号源</h2>
+    </div>
+    <div class="dialog-body">
+        <p class="small muted" id="rescheduleHint"></p>
+        <div id="rescheduleSchedules" class="list" style="max-height: 50vh; overflow: auto; margin-top: var(--sp-3);"></div>
+        <div class="dialog-actions">
+            <button type="button" class="btn btn-ghost" data-close-dialog="rescheduleDialog">取消</button>
+        </div>
+    </div>
+</dialog>
+
+<dialog id="followUpDialog" aria-labelledby="followUpTitle">
+    <div class="dialog-head">
+        <h2 id="followUpTitle">复诊预约</h2>
+    </div>
+    <div class="dialog-body">
+        <div class="note" id="followUpAdvice"></div>
+        <p class="small muted" style="margin-top: var(--sp-2);">复诊预约需选择原科室号源。</p>
+        <div id="followUpSchedules" class="list" style="max-height: 50vh; overflow: auto; margin-top: var(--sp-3);"></div>
+        <div class="dialog-actions">
+            <button type="button" class="btn btn-ghost" data-close-dialog="followUpDialog">取消</button>
+        </div>
+    </div>
+</dialog>
+
+<script src="/app.js"></script>
+</body>
+</html>
