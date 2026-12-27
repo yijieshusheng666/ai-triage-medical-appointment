@@ -28,6 +28,10 @@ public class Appointment {
     @Column(name = "schedule_id", nullable = false)
     private Long scheduleId;
 
+    /** 分时预约的到诊时间，旧预约和整班次预约为空。 */
+    @Column(name = "visit_time", length = 5)
+    private String visitTime;
+
     @Column(name = "seq_no", nullable = false)
     private Integer seqNo;
 

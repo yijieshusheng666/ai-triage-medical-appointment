@@ -79,6 +79,7 @@ public class ScheduleService {
                 .collect(Collectors.toMap(Department::getId, Function.identity()));
 
         boolean managing = Auth.hasRole(Role.MANAGER);
+        Map<Long, List<Appointment>> visits = appointmentsFor(result.schedules());
         List<ScheduleView> items = result.schedules().stream()
                 .filter(schedule -> managing || schedule.getStatus() == ScheduleStatus.OPEN)
                 .filter(schedule -> !schedule.getDate().isBefore(today))
@@ -89,7 +90,7 @@ public class ScheduleService {
                 .sorted(Comparator.comparing(Schedule::getDate)
                         .thenComparing(Schedule::getPeriod)
                         .thenComparing(Schedule::getDoctorId))
-                .map(schedule -> toView(schedule, doctors, departments))
+                .map(schedule -> toView(schedule, doctors, departments, visits.getOrDefault(schedule.getId(), List.of())))
                 .toList();
         return new ScheduleQueryResponse(items, result.degraded(), result.notice(), result.cachedAt());
     }
@@ -107,10 +108,11 @@ public class ScheduleService {
                 .collect(Collectors.toMap(Doctor::getId, Function.identity()));
         Map<Long, Department> departments = departmentRepository.findAll().stream()
                 .collect(Collectors.toMap(Department::getId, Function.identity()));
+        Map<Long, List<Appointment>> visits = appointmentsFor(result.schedules());
         List<ScheduleView> items = result.schedules().stream()
                 .filter(schedule -> schedule.getDoctorId().equals(auth.userId()))
                 .sorted(Comparator.comparing(Schedule::getDate).thenComparing(Schedule::getPeriod))
-                .map(schedule -> toView(schedule, doctors, departments))
+                .map(schedule -> toView(schedule, doctors, departments, visits.getOrDefault(schedule.getId(), List.of())))
                 .toList();
         return new ScheduleQueryResponse(items, result.degraded(), result.notice(), result.cachedAt());
     }
@@ -211,6 +213,47 @@ public class ScheduleService {
     }
 
     public ScheduleView toView(Schedule schedule, Map<Long, Doctor> doctors, Map<Long, Department> departments) {
+        return toView(schedule, doctors, departments, appointmentRepository.findByScheduleIdIn(List.of(schedule.getId())));
+    }
+
+    private Map<Long, List<Appointment>> appointmentsFor(List<Schedule> schedules) {
+        List<Long> ids = schedules.stream().map(Schedule::getId).toList();
+        if (ids.isEmpty()) return Map.of();
+        return appointmentRepository.findByScheduleIdIn(ids).stream()
+                .collect(Collectors.groupingBy(Appointment::getScheduleId));
+    }
+
+    // 调用方已经持有排班行锁，剩余量与提交校验共用同一分配规则。
+    void requireAvailableTime(Schedule schedule, String time) {
+        List<Appointment> visits = appointmentRepository.findByScheduleIdIn(List.of(schedule.getId()));
+        boolean available = timeSlots(schedule, visits).stream()
+                .anyMatch(slot -> slot.time().equals(time) && !slot.ended() && slot.remaining() > 0);
+        if (!available) throw BizException.conflict("所选时间已约满或不可用，请重新选择");
+    }
+
+    private List<TimeSlot> timeSlots(Schedule schedule, List<Appointment> visits) {
+        LocalTime first = schedule.getPeriod() == Period.AM ? LocalTime.of(8, 30) : LocalTime.of(14, 0);
+        LocalDateTime now = LocalDateTime.now(clock);
+        Map<String, Long> counts = visits.stream()
+                .filter(a -> a.getStatus() != AppointmentStatus.CANCELLED && a.getVisitTime() != null)
+                .collect(Collectors.groupingBy(Appointment::getVisitTime, Collectors.counting()));
+        // 旧预约与调量后超出单时段配额的预约占用整班名额，优先扣减较早时段。
+        int left = Math.max(0, schedule.getQuota() - schedule.getBooked());
+        List<TimeSlot> slots = new ArrayList<>();
+        int size = 7;
+        for (int i = size - 1; i >= 0; i--) {
+            LocalTime start = first.plusMinutes(30L * i);
+            int capacity = schedule.getQuota() / size + (i < schedule.getQuota() % size ? 1 : 0);
+            int used = counts.getOrDefault(start.toString(), 0L).intValue();
+            int free = Math.min(left, Math.max(0, capacity - used));
+            left -= free;
+            slots.add(0, new TimeSlot(start.toString(), free, !now.isBefore(schedule.getDate().atTime(start))));
+        }
+        return slots;
+    }
+
+    private ScheduleView toView(Schedule schedule, Map<Long, Doctor> doctors, Map<Long, Department> departments,
+                                List<Appointment> visits) {
         Doctor doctor = doctors.get(schedule.getDoctorId());
         Department dept = doctor == null ? null : departments.get(doctor.getDeptId());
         LocalDate today = LocalDate.now(clock);
@@ -234,7 +277,14 @@ public class ScheduleService {
                 schedule.getRegType().getLabel(),
                 schedule.getStatus(),
                 schedule.getLocation(),
-                bookable, ended(schedule)
+                bookable, ended(schedule), doctor == null ? null : doctor.getTitle(),
+                Auth.hasRole(Role.MANAGER, Role.NURSE, Role.DOCTOR)
+                        ? visits.stream().filter(a -> a.getStatus() == AppointmentStatus.CHECKED_IN).count() : null,
+                switch (schedule.getRegType()) {
+                    case NORMAL -> 20;
+                    case EXPERT -> 50;
+                    case SPECIAL -> 100;
+                }, timeSlots(schedule, visits)
         );
     }
 
@@ -291,7 +341,11 @@ public class ScheduleService {
     public record ScheduleView(Long id, Long doctorId, String doctorName, Long deptId, String deptName,
                                LocalDate date, Period period, String periodLabel, Integer quota, Integer booked,
                                Integer remaining, RegType regType, String regTypeLabel,
-                               ScheduleStatus status, String location, boolean bookable, boolean ended) {
+                               ScheduleStatus status, String location, boolean bookable, boolean ended,
+                               String doctorTitle, Long checkedIn, int fee, List<TimeSlot> slots) {
+    }
+
+    public record TimeSlot(String time, int remaining, boolean ended) {
     }
 
     public record UpdateRequest(String status, Integer quota) {

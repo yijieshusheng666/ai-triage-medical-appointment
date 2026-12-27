@@ -28,7 +28,7 @@ public class AppointmentController {
                 request.scheduleId(),
                 request.triageSessionId(),
                 request.emergencyOverrideConfirmed(),
-                idempotencyKey
+                idempotencyKey, request.visitTime()
         )));
     }
 
@@ -66,7 +66,7 @@ public class AppointmentController {
     }
 
     public record BookRequest(Long visitorId, Long scheduleId, Long triageSessionId,
-                              Boolean emergencyOverrideConfirmed) {
+                              Boolean emergencyOverrideConfirmed, String visitTime) {
     }
 
     public record RescheduleRequest(Long scheduleId) {

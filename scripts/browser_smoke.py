@@ -24,7 +24,7 @@ def exercise(url, accounts):
             page.goto(url + ("/" if account.startswith("PATIENT.") else "/staff.html"))
             page.fill("#code", account + "=" + accounts[account])
             page.press("#code", "Enter")
-            expect(page.locator("#logout")).to_be_visible()
+            expect(page.locator("#homeHello" if account.startswith("PATIENT.") else "#logout")).to_be_visible()
             return page
 
         def check_width(page):
@@ -43,14 +43,27 @@ def exercise(url, accounts):
         patient.click("#sendAnswer")
         expect(patient.locator("[data-option]").first).to_be_visible()
         patient.click("#skipTriage")
+        check_width(patient)
         patient.click('[data-dept-name="心血管内科"]')
         patient.click('[data-doctor-id="1"]')
         date = patient.locator(".date-chip").nth(2)
         visit_date = date.get_attribute("data-date")
         date.click()
-        patient.locator(".slot:enabled").first.click()
+        check_width(patient)
+        slot = patient.locator(".slot:enabled").first
+        visit_time = slot.get_attribute("data-time")
+        slot.click()
+        expect(patient.locator("#reviewSlot")).to_contain_text(visit_time)
+        patient.click("#reviewSlot")
+        expect(patient.locator("#bookSummary")).to_contain_text(visit_time)
         patient.click("#confirmBook")
         expect(patient.locator("#credential")).to_contain_text(visit_date)
+        expect(patient.locator("#credential")).to_contain_text(visit_time)
+        with patient.expect_download() as calendar:
+            patient.click("#addCalendar")
+        event = calendar.value.path().read_text(encoding="utf-8")
+        hour, minute = map(int, visit_time.split(":"))
+        assert f"DTSTART:{visit_date.replace('-', '')}T{hour - 8:02}{minute:02}00Z" in event
         patient.click("#credential [data-quick=appointments]")
         expect(patient.locator("#appointmentList")).to_contain_text(visit_date)
         check_width(patient)
@@ -59,6 +72,7 @@ def exercise(url, accounts):
         manager.fill("#staffDate", visit_date)
         manager.click("#loadSchedulesBtn")
         row = manager.locator("#staffScheduleList tr").filter(has_text=visit_date).filter(has_text="张明").first
+        expect(manager.locator(".metrics .card")).to_have_count(4)
         row.locator("[data-quota]").click()
         manager.fill("#quotaInput", "11")
         manager.click("#quotaForm [type=submit]")
@@ -83,8 +97,9 @@ def exercise(url, accounts):
         patient.click("[data-tab=mine]")
         patient.click("[data-sub=reports]")
         patient.locator("[data-report-id]").first.click()
-        patient.click("#viewReading")
         expect(patient.locator("#reportReadingCard")).to_be_visible()
+        check_width(patient)
+        patient.click("#backReports")
         patient.select_option("#reportVisitor", index=1)
         expect(patient.locator("#reportReadingCard")).to_be_hidden()
         patient.click("#elderToggle")

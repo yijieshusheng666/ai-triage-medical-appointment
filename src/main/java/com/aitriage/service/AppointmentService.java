@@ -119,6 +119,7 @@ public class AppointmentService {
                     .orElse(null);
             if (existing != null) {
                 if (!existing.getVisitorId().equals(command.visitorId())
+                        || !java.util.Objects.equals(existing.getVisitTime(), command.visitTime())
                         || !existing.getScheduleId().equals(command.scheduleId())
                         || !java.util.Objects.equals(existing.getTriageSessionId(), command.triageSessionId())
                         || followUp != (existing.getSource() == AppointmentSource.FOLLOW_UP)
@@ -158,6 +159,9 @@ public class AppointmentService {
         if (!hisGateway.verifySlot(schedule.getId())) {
             throw BizException.conflict("该号源已约满，请选择其他号源");
         }
+        if (command.visitTime() != null) {
+            scheduleService.requireAvailableTime(schedule, command.visitTime());
+        }
         int reserved = scheduleRepository.reserveSlot(schedule.getId());
         if (reserved == 0) {
             throw BizException.conflict("该号源已约满，请选择其他号源");
@@ -165,6 +169,7 @@ public class AppointmentService {
         Appointment appointment = new Appointment();
         appointment.setVisitorId(visitor.getId());
         appointment.setScheduleId(schedule.getId());
+        appointment.setVisitTime(command.visitTime());
         appointment.setSeqNo(appointmentRepository.nextSequence(schedule.getId()));
         appointment.setStatus(AppointmentStatus.BOOKED);
         appointment.setSource(followUp ? AppointmentSource.FOLLOW_UP : source);
@@ -295,6 +300,7 @@ public class AppointmentService {
             throw BizException.conflict("新号源已约满，请选择其他号源");
         }
         appointment.setScheduleId(newSchedule.getId());
+        appointment.setVisitTime(null);
         appointment.setSeqNo(appointmentRepository.nextSequence(newScheduleId));
         appointment = appointmentRepository.saveAndFlush(appointment);
         scheduleRepository.releaseSlot(oldSchedule.getId());
@@ -484,6 +490,8 @@ public class AppointmentService {
                 dept == null ? null : dept.getName(),
                 doctor == null ? null : doctor.getId(),
                 doctor == null ? null : doctor.getName(),
+                doctor == null ? null : doctor.getTitle(),
+                appointment.getVisitTime(),
                 schedule == null ? null : schedule.getLocation(),
                 appointment.getSeqNo(),
                 appointment.getStatus(),
@@ -503,7 +511,11 @@ public class AppointmentService {
     }
 
     public record BookCommand(Long visitorId, Long scheduleId, Long triageSessionId,
-                              Boolean emergencyOverrideConfirmed, String idempotencyKey) {
+                              Boolean emergencyOverrideConfirmed, String idempotencyKey, String visitTime) {
+        public BookCommand(Long visitorId, Long scheduleId, Long triageSessionId,
+                           Boolean emergencyOverrideConfirmed, String idempotencyKey) {
+            this(visitorId, scheduleId, triageSessionId, emergencyOverrideConfirmed, idempotencyKey, null);
+        }
     }
 
     public record RuleHit(String id, String name) {
@@ -529,6 +541,8 @@ public class AppointmentService {
             String deptName,
             Long doctorId,
             String doctorName,
+            String doctorTitle,
+            String visitTime,
             String location,
             Integer seqNo,
             AppointmentStatus status,

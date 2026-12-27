@@ -8,7 +8,7 @@ body.staff {
 
 .console {
   display: grid;
-  grid-template-columns: 236px minmax(0, 1fr);
+  grid-template-columns: 205px minmax(0, 1fr);
   min-height: 100vh;
 }
 
@@ -26,125 +26,68 @@ body.staff {
 .side__brand {
   display: flex;
   align-items: center;
-  gap: var(--sp-2);
-  padding: var(--sp-4);
+  gap: 8px;
+  padding: 19px;
   border-bottom: 1px solid var(--line);
   font-weight: 700;
+  font-size: 1.1rem;
 }
-
 .side__brand small {
-  display: block;
-  font-weight: 500;
-  font-size: var(--fs-xs);
-  color: var(--ink-500);
-}
-
-.side__mark {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 9px;
-  background: var(--brand-gradient);
-  color: #fff;
-  flex: 0 0 auto;
-}
-
-.side__nav {
-  display: grid;
-  gap: 2px;
-  padding: var(--sp-3);
-  align-content: start;
-  flex: 1 1 auto;
-  overflow-y: auto;
-}
-
-.side__nav button {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  min-height: 42px;
-  padding: 0 var(--sp-3);
-  border: 0;
-  border-radius: var(--r-sm);
-  background: none;
-  color: var(--ink-700);
-  font-size: var(--fs-base);
-  font-weight: 500;
-  text-align: left;
-  cursor: pointer;
-  transition: background-color 0.12s var(--ease), color 0.12s var(--ease);
-}
-
-.side__nav button:hover { background: var(--surface-alt); }
-.side__nav button[aria-current="page"] {
-  background: var(--brand-50);
   color: var(--brand-700);
-  font-weight: 700;
+  background: var(--brand-50);
+  font-size: .7rem;
+  border-radius: 5px;
+  font-weight: 500;
+  padding: 2px 5px;
 }
-
-.side__foot {
-  padding: var(--sp-3) var(--sp-4);
-  border-top: 1px solid var(--line);
-  font-size: var(--fs-xs);
-  color: var(--ink-500);
-  line-height: 1.6;
-}
-
-.side__foot a { font-weight: 600; }
-
-/* ---------- 主区 ---------- */
-.main {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.topbar {
-  position: sticky;
-  top: 0;
-  z-index: 30;
+.side__nav { display: grid; gap: 5px; padding: 14px; }
+.side__nav button, #logout {
+  background: none;
   display: flex;
   align-items: center;
-  gap: var(--sp-3);
-  min-height: 60px;
-  padding: var(--sp-3) var(--sp-5);
-  background: var(--surface);
-  border-bottom: 1px solid var(--line);
+  border: none;
+  gap: 9px;
+  padding: 7px 10px;
+  border-radius: 7px;
+  color: var(--ink-700);
+  font-size: .89rem;
+  text-align: left;
 }
-
-.topbar h1 { font-size: var(--fs-lg); }
-
-.topbar__tools {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  flex-wrap: wrap;
+.side__nav button:hover { background: var(--surface-alt); }
+.side__nav button[aria-current] { background: var(--brand-50); font-weight: 600; color: var(--brand-600); }
+.side__foot { margin-top: auto; border-top: 1px solid var(--line); padding: 14px; }
+#logout { border: 1px solid var(--line); width: 100%; font-size: .8rem; }
+#logout::before {
+  content: "";
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  background: #e4efe9 url(/logo.svg) center/cover;
 }
-
-.topbar__tools label {
-  font-size: var(--fs-xs);
+#logout .ic { margin-left: auto; width: 16px; height: 16px; }
+.main { min-width: 0; padding: 21px; }
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+.topbar h1 { font-size: 1.38rem; }
+#scheduleToolbar { margin: 0; }
+#scheduleToolbar :is(.input,.select) { min-width: 0; font-size: .88rem; min-height: 36px; height: 36px; padding-block: 0; border-radius: 7px; }
+#staffDept { max-width: 135px; }
+.metrics { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 15px; margin-bottom: 8px; }
+.metrics .card {
+  margin: 0;
+  font-size: .88rem;
   color: var(--ink-500);
+  padding: 16px;
+  border-radius: 9px;
 }
-
-.topbar__tools .select {
-  width: auto;
-  min-height: 36px;
-  min-width: 150px;
-  font-size: var(--fs-sm);
-}
-
-.content {
-  padding: var(--sp-5);
-  display: grid;
-  gap: var(--sp-4);
-  align-content: start;
-  max-width: 1440px;
-  width: 100%;
-}
-
-.panel[hidden] { display: none !important; }
+.metrics strong { display: block; font: 600 2.1rem/1.2 Arial,sans-serif; color: var(--ink-900); margin-top: 4px; }
+.metrics .card:first-child strong { color: var(--brand-600); }
+.metrics .card:last-child strong { color: var(--ink-500); }
+#staffScheduleList :is(th, td) { padding: 11px 17px; font-size: .89rem; font-weight: 400; font-variant-numeric: tabular-nums; }
+#staffScheduleList th { background: var(--canvas); }
+#staffScheduleList td { height: 50px; padding-block: 6px; }
+#staffScheduleList .table-wrap { border-radius: 9px; }
+.schedule-actions button { padding: 6px 0; border: none; background: none; color: var(--brand-600); }
+.schedule-actions button:hover { text-decoration: underline; }
 
 /* ---------- 筛选栏 ---------- */
 .filters {
@@ -190,25 +133,6 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 
 .cell-strong { font-weight: 600; }
 .cell-sub { display: block; font-size: var(--fs-xs); color: var(--ink-500); }
-
-/* 号源占用进度条 */
-.meter {
-  display: block;
-  width: 72px;
-  height: 4px;
-  margin-top: 4px;
-  margin-left: auto;
-  border-radius: var(--r-full);
-  background: var(--line);
-  overflow: hidden;
-}
-
-.meter__fill {
-  display: block;
-  height: 100%;
-  border-radius: var(--r-full);
-  background: var(--brand-500);
-}
 
 /* ---------- 预约卡片 ---------- */
 .appt {
@@ -341,16 +265,14 @@ code {
     padding: var(--sp-2) var(--sp-3);
   }
 
-  .side__foot { display: none; }
-
+  .side__foot { position: absolute; right: 4px; top: 0; border: none; }
+  #logout { width: auto; }
+  .main { padding: 0; }
   .topbar { position: static; padding: var(--sp-3) var(--sp-4); }
   .content { padding: var(--sp-4); }
 }
 
 .side, .content, .panel, .card, .list, .table-wrap { min-width: 0; }
-.schedule-actions { display: flex; gap: 8px; }
-.schedule-actions .suspend { color: var(--danger-600); }
-.schedule-actions .suspend:hover { background: var(--danger-50); }
 #quotaSummary { margin-bottom: var(--sp-4); }
 .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .kpi--ok { background: var(--brand-50); border-color: var(--brand-200); }
@@ -365,7 +287,7 @@ code {
 }
 
 .table-wrap table { min-width: 670px; }
-#staffScheduleList .table-wrap table { min-width: 820px; }
+#staffScheduleList .table-wrap table { min-width: 750px; }
 #staffScheduleList td:first-child { white-space: nowrap; }
 @media (max-width: 640px) {
   #staffScheduleList .table-wrap { border: 0; }
@@ -380,11 +302,17 @@ code {
     border-radius: var(--r-md);
     padding: 12px;
   }
-  #staffScheduleList td { border: 0; padding: 4px; }
+  .metrics { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+  .side__brand small { display: none; }
+  #logout::before { display: none; }
+  #scheduleToolbar { width: 100%; gap: 7px; }
+  #scheduleToolbar .field { flex: 1 1 95px; }
+  #scheduleToolbar :is(.input,.select) { padding-inline: 5px; font-size: .8rem; min-height: 44px; max-width: none; }
+  #staffScheduleList td { border: 0; padding: 4px; height: auto; }
   #staffScheduleList td:nth-child(3) { grid-row: 2; }
   #staffScheduleList td:nth-child(4)::before { content: "已约 "; }
   #staffScheduleList td:nth-child(5) { grid-row: 3; }
   #staffScheduleList td:nth-child(6) { text-align: right; }
   #staffScheduleList td:last-child { grid-column: span 2; }
-  .schedule-actions button { flex: 1; }
+  .schedule-actions button { min-height: 40px; padding-inline: 10px; }
 }

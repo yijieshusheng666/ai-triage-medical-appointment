@@ -157,6 +157,16 @@ GET /api/schedules?deptId=3&doctorId=1&date=2026-12-06&period=AM
       "deptId": 3, "deptName": "心血管内科",
       "date": "2026-12-06", "period": "AM", "periodLabel": "上午",
       "quota": 8, "booked": 0, "remaining": 8,
+      "doctorTitle": "主任医师", "checkedIn": null, "fee": 50,
+      "slots": [
+        {"time": "08:30", "remaining": 2, "ended": false},
+        {"time": "09:00", "remaining": 1, "ended": false},
+        {"time": "09:30", "remaining": 1, "ended": false},
+        {"time": "10:00", "remaining": 1, "ended": false},
+        {"time": "10:30", "remaining": 1, "ended": false},
+        {"time": "11:00", "remaining": 1, "ended": false},
+        {"time": "11:30", "remaining": 1, "ended": false}
+      ],
       "regType": "EXPERT", "regTypeLabel": "专家",
       "status": "OPEN", "location": "门诊楼3层A区", "bookable": true
     }],
@@ -178,12 +188,15 @@ Content-Type: application/json
 {
   "visitorId": 1,
   "scheduleId": 3,
+  "visitTime": "09:30",
   "triageSessionId": 1,
   "emergencyOverrideConfirmed": false
 }
 ```
 
-响应为就诊凭证视图：`id`、`date`、`period`、`deptName`、`doctorName`、`seqNo`、`location`、`status`、`source`、`triage`、`followUp`、`warning`。
+`visitTime` 为可选的北京时间 `HH:mm`，取自目标班次的 `slots`。需同时满足班次 `bookable`、时段未开始且有剩余。提交时服务端在排班锁内复核，时间非法、已开始或已约满均返回 409。省略时沿用整班预约。改约后按新班次展示，原到诊时间清空。`fee` 为演示金额（元），`checkedIn` 仅向医师、门诊管理和分诊台返回计数。
+
+响应为就诊凭证视图，包含 `visitTime` 和`id`、`date`、`period`、`deptName`、`doctorName`、`seqNo`、`location`、`status`、`source`、`triage`、`followUp`、`warning`。
 
 可能的 409：
 - `该号源已约满，请选择其他号源`

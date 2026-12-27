@@ -13,8 +13,6 @@
 
     const STATUS_LABEL = {BOOKED: "已预约", CHECKED_IN: "已签到", CANCELLED: "已取消", MISSED: "爽约"};
     const STATUS_TAG = {BOOKED: "tag-brand", CHECKED_IN: "tag-ok", CANCELLED: "tag-neutral", MISSED: "tag-warn"};
-    const SCHEDULE_STATUS_LABEL = {OPEN: "开放", SUSPENDED: "停诊", CLOSED: "关闭"};
-    const SCHEDULE_STATUS_TAG = {OPEN: "tag-ok", SUSPENDED: "tag-warn", CLOSED: "tag-neutral"};
     const URGENCY_TAG = {EMERGENCY: "tag-danger", URGENT: "tag-warn", NORMAL: "tag-ok"};
     const SOURCE_LABEL = {
         ONLINE: "线上自助",
@@ -132,6 +130,7 @@
         $$(".panel").forEach((panel) => {
             panel.hidden = panel.id !== `panel-${name}`;
         });
+        $("#scheduleToolbar").hidden = name !== "schedules";
         $("#pageTitle").textContent = PAGE_TITLE[name] || "";
         if (name === "schedules") loadSchedules().catch(handleError);
         if (name === "patients") loadAppointments().catch(handleError);
@@ -163,29 +162,13 @@
     async function fetchSchedules() {
         const container = $("#staffScheduleList");
         container.innerHTML = skeleton(3);
-        const date = $("#staffDate").value;
+        const date = $("#staffDate").value || todayString();
+        $("#staffDate").value = date;
         const queryId = state.scheduleQuery = Symbol();
-        if (state.role === "DOCTOR") {
-            const from = date || todayString();
-            const toDate = new Date(`${from}T00:00:00`);
-            toDate.setDate(toDate.getDate() + 13);
-            const pad = (n) => String(n).padStart(2, "0");
-            const to = `${toDate.getFullYear()}-${pad(toDate.getMonth() + 1)}-${pad(toDate.getDate())}`;
-            const data = await api(`/api/doctor/schedules?from=${from}&to=${to}`);
-            if (queryId !== state.scheduleQuery) return;
-            let html = "";
-            if (data.degraded) {
-                html += `<div class="note note-warn" style="margin-bottom: var(--sp-3);">${ICON.alert}<span>${esc(data.notice || "号源服务降级")}（缓存更新时间：${esc(formatDateTime(data.cachedAt))}）</span></div>`;
-            }
-            html += renderScheduleTable(data.items || [], false);
-            container.innerHTML = html;
-            return;
-        }
-        const deptId = $("#staffDept").value;
-        const query = [];
-        if (deptId) query.push(`deptId=${encodeURIComponent(deptId)}`);
-        if (date) query.push(`date=${encodeURIComponent(date)}`);
-        const data = await api(`/api/schedules${query.length ? `?${query.join("&")}` : ""}`);
+        const query = new URLSearchParams({date});
+        if ($("#staffDept").value) query.set("deptId", $("#staffDept").value);
+        const data = await api(state.role === "DOCTOR"
+            ? `/api/doctor/schedules?from=${date}&to=${date}` : `/api/schedules?${query}`);
         if (queryId !== state.scheduleQuery) return;
         let html = "";
         if (data.degraded) {
@@ -200,32 +183,39 @@
         if (!items.length) {
             return emptyState("暂无号源");
         }
-        const rows = items.map((item) => {
-            const ratio = item.quota > 0 ? Math.min(100, Math.round((item.booked / item.quota) * 100)) : 0;
-            return `
-                <tr>
-                    <td class="cell-strong">${esc(item.date)} ${esc(item.periodLabel)}</td>
-                    <td>${esc(item.deptName || "")}<span class="cell-sub">${esc(item.doctorName || "")}</span></td>
-                    <td>${esc(item.regTypeLabel || "")}</td>
-                    <td class="num">
-                        <span class="cell-strong">${esc(item.booked)}/${esc(item.quota)}</span>
-                        <span class="meter" aria-hidden="true"><span class="meter__fill" style="width:${ratio}%"></span></span>
-                    </td>
-                    <td>${esc(item.location || "")}</td>
-                    <td>${item.ended ? '<span class="tag tag-neutral">已结束</span>' :
-                        `<span class="tag ${SCHEDULE_STATUS_TAG[item.status] || "tag-neutral"}">${esc(SCHEDULE_STATUS_LABEL[item.status] || item.status)}</span>`}</td>
-                    <td>${allowSuspend && !item.ended ? `<div class="schedule-actions">
-                        <button type="button" class="btn btn-ghost btn-sm" data-quota="${item.id}">调量</button>
-                        ${item.status === "OPEN" ? `<button type="button" class="btn btn-ghost btn-sm suspend" data-suspend-id="${item.id}">停诊</button>`
-                            : `<button type="button" class="btn btn-sm" data-reopen="${item.id}">恢复</button>`}
-                    </div>` : "—"}</td>
-                </tr>
-            `;
+        const sum = field => items.reduce((total, item) => total + item[field], 0);
+        const metrics = [
+            [items[0].date === todayString() ? "今日放号" : "当日放号", sum("quota")],
+            ["已预约", sum("booked")],
+            ["已签到", sum("checkedIn")],
+            ["停诊号源", items.filter(item => item.status === "SUSPENDED").length],
+        ];
+        const rows = items.map(item => {
+            const [color, label] = item.status === "SUSPENDED" ? ["danger", "停诊"]
+                : item.status !== "OPEN" ? ["neutral", "关闭"]
+                : item.ended ? ["neutral", "已结束"]
+                : !item.remaining ? ["neutral", "已约满"]
+                : item.remaining / item.quota < .1 ? ["warn", "余量紧张"] : ["ok", "正常放号"];
+            const actions = item.status === "OPEN"
+                ? `<button data-quota="${item.id}">调量</button> · <button data-suspend-id="${item.id}">停诊</button>`
+                : `<button data-reopen="${item.id}">恢复排班</button>`;
+            return `<tr>
+                <td>${esc(item.doctorName)} ${esc(item.doctorTitle)}</td>
+                <td>${esc(item.deptName)}</td>
+                <td><span class="sr-only">${esc(item.date)}</span>${item.period === "AM" ? "08:30–12:00" : "14:00–17:30"}</td>
+                <td>${item.booked}/${item.quota}</td>
+                <td><span class="tag tag-${color}">${label}</span></td>
+                <td class="schedule-actions">${allowSuspend && !item.ended ? actions :
+                    `${esc(item.regTypeLabel)}号 · ${esc(item.location)}`}</td>
+            </tr>`;
         }).join("");
-        return `<div class="table-wrap"><table>
-            <thead><tr><th>时间</th><th>科室 / 医师</th><th>号别</th><th class="num">已约 / 总量</th><th>地点</th><th>状态</th><th>操作</th></tr></thead>
-            <tbody>${rows}</tbody>
-        </table></div>`;
+        return `<div class="metrics">${metrics.map(([name, value]) =>
+            `<div class="card">${name}<strong>${value}</strong></div>`).join("")}</div>
+            <div class="table-wrap"><table>
+                <thead><tr><th>医生 / 职称</th><th>科室</th><th>时段</th><th>已约 / 总量</th><th>状态</th>
+                    <th>${allowSuspend ? "操作" : "号别 / 地点"}</th></tr></thead>
+                <tbody>${rows}</tbody>
+            </table></div>`;
     }
 
     function scheduleSummary(item) {
@@ -316,7 +306,7 @@
             return `<div class="appt">
                 <div class="appt__head">
                     <div>
-                        <div class="appt__title">${esc(appointment.date)} ${esc(appointment.periodLabel)} · ${esc(appointment.deptName)} · ${esc(appointment.doctorName)}</div>
+                        <div class="appt__title">${esc(appointment.date)} ${esc(appointment.visitTime || appointment.periodLabel)} · ${esc(appointment.deptName)} · ${esc(appointment.doctorName)}</div>
                         <div class="appt__meta">单号 ${appointment.id} · 患者 ${esc(appointment.visitorName)} · 手机 ${esc(appointment.visitorPhoneMasked)} · 序号 ${esc(appointment.seqNo)} ${appointment.queueNo ? `· 候诊号 ${appointment.queueNo}` : ""} · 来源 ${esc(SOURCE_LABEL[appointment.source] || appointment.source)}</div>
                     </div>
                     ${statusTag(appointment.status)}
@@ -426,7 +416,7 @@
         const appointment = state.appointments.find((item) => Number(item.id) === Number(id));
         if (!appointment) return;
         state.adviceAppointment = appointment;
-        $("#advicePatient").textContent = `${appointment.visitorName} · ${appointment.date} ${appointment.periodLabel} · ${appointment.deptName}`;
+        $("#advicePatient").textContent = `${appointment.visitorName} · ${appointment.date} ${appointment.visitTime || appointment.periodLabel} · ${appointment.deptName}`;
         $("#adviceText").value = "";
         $("#adviceHint").value = "";
         $("#adviceDialog").showModal();

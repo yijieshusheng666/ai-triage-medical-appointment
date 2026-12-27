@@ -4,8 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="基于AI智能问诊与导诊的智慧医疗预约系统 - 院内端">
-    <title>智慧医疗 · 院内端</title>
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%230d7268'/%3E%3Cpath d='M12 6v12M6 12h12' stroke='white' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+    <title>清和医院 · 院内端</title>
+    <link rel="icon" href="/logo.svg">
     <link rel="stylesheet" href="/app.css">
     <link rel="stylesheet" href="/staff.css">
 </head>
@@ -13,65 +13,57 @@
 <div class="console">
     <aside class="side">
         <div class="side__brand">
-            <span class="side__mark" aria-hidden="true">
-                <svg class="ic" viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg>
-            </span>
-            <div>智慧医疗<small>院内端控制台</small></div>
+            <img src="/logo.svg" width="29" alt="">清和医院<small>院内端</small>
         </div>
-
         <nav class="side__nav" aria-label="院内端导航">
             <button type="button" data-tab="schedules" aria-current="page">
-                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg>
+                <svg class="ic" aria-hidden="true"><use href="/icons.svg#appointments"/></svg>
                 排班与号源
             </button>
             <button type="button" data-tab="patients">
-                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c1-3.6 3.8-5.5 7-5.5s6 1.9 7 5.5M16.5 4.8a3.5 3.5 0 0 1 0 6.4M18.5 14.8c1.9.8 3.2 2.6 3.7 5.2"/></svg>
+                <svg class="ic" aria-hidden="true"><use href="/icons.svg#user"/></svg>
                 预约患者
             </button>
             <button type="button" data-tab="reports">
-                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7zM14 3v5h5M10 13h7M10 17h5"/></svg>
+                <svg class="ic" aria-hidden="true"><use href="/icons.svg#report"/></svg>
                 报告查看
             </button>
             <button type="button" data-tab="stats">
-                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg>
+                <svg class="ic" aria-hidden="true"><use href="/icons.svg#chart"/></svg>
                 统计报表
             </button>
             <button type="button" data-tab="config" hidden>
-                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.4 8.2-8 9-4.6-.8-8-4-8-9V6z"/></svg>
+                <svg class="ic" aria-hidden="true"><use href="/icons.svg#settings"/></svg>
                 接口与模型配置
             </button>
         </nav>
 
         <div class="side__foot">
-            仅供教学演示，请使用模拟数据。            <br><a href="/">返回患者端</a>
+            <button id="logout" aria-label="退出登录">
+                <span id="accountName"></span>
+                <svg class="ic" aria-hidden="true"><use href="/icons.svg#exit"/></svg>
+            </button>
         </div>
     </aside>
-
-    <div class="main">
+    <main class="main">
         <header class="topbar">
             <h1 id="pageTitle">排班与号源</h1>
-            <div class="topbar__tools">
-                <strong class="small" id="accountName"></strong>
-                <button type="button" class="btn btn-ghost btn-sm" id="logout">退出</button>
+            <div class="filters" id="scheduleToolbar">
+                <div class="field" id="deptFilterWrap">
+                    <label class="sr-only" for="staffDept">科室</label>
+                    <select id="staffDept" class="select"></select>
+                </div>
+                <div class="field">
+                    <label class="sr-only" for="staffDate">日期</label>
+                    <input type="date" id="staffDate" class="input">
+                </div>
+                <button type="button" class="btn btn-sm" id="loadSchedulesBtn">查询</button>
             </div>
         </header>
-
         <div class="content">
-            <div id="roleNotice" class="note"></div>
-
+            <div id="roleNotice" class="sr-only"></div>
             <section id="panel-schedules" class="panel">
-                <div class="card">
-                    <div class="filters" id="scheduleToolbar">
-                        <div class="field" id="deptFilterWrap">
-                            <label class="label" for="staffDept">科室</label>
-                            <select id="staffDept" class="select"></select>
-                        </div>
-                        <div class="field">
-                            <label class="label" for="staffDate">日期</label>
-                            <input type="date" id="staffDate" class="input">
-                        </div>
-                        <button type="button" class="btn btn-ghost btn-sm" id="loadSchedulesBtn">查询号源</button>
-                    </div>
+                <div>
                     <div id="scheduleFeedback" role="status"></div>
                     <div id="staffScheduleList" class="list"></div>
                 </div>
@@ -116,7 +108,7 @@
                     <p class="small muted" style="margin-bottom: var(--sp-3);">医师仅可查看本人接诊患者的报告；报告查看与解读查看均记录审计日志。</p>
                     <div class="filters">
                         <div class="field">
-                            <label class="label" for="staffReportVisitor">选择患者</label>
+                            <label class="sr-only" for="staffReportVisitor">选择患者</label>
                             <select id="staffReportVisitor" class="select"></select>
                         </div>
                         <button type="button" class="btn btn-ghost btn-sm" id="loadStaffReports">查询报告</button>
@@ -169,7 +161,7 @@
                 </div>
             </section>
         </div>
-    </div>
+    </main>
 </div>
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>

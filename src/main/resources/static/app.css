@@ -3,26 +3,23 @@
    ============================================================ */
 
 :root {
-  /* 品牌：医疗青绿，用于 CTA 与选中态，不做大面积铺色 */
-  --brand-50: #f0faf8;
-  --brand-100: #d8f1ec;
-  --brand-200: #b2e3da;
-  --brand-500: #128a7d;
-  --brand-600: #0d7268;
-  --brand-700: #095a52;
-  --brand-gradient: linear-gradient(135deg, #14a08f 0%, #0c7a6f 55%, #0a6159 100%);
-
-  /* 中性色 */
-  --ink-900: #0f1f24;
-  --ink-700: #33474e;
-  --ink-500: #5d7178;
-  --ink-400: #83969c;
-  --line: #e3eaed;
-  --line-strong: #cfd9de;
-  --line-control: #7f959e; /* 表单边框：满足 WCAG 1.4.11 非文字 3:1 */
-  --canvas: #f4f7f8;
+  --brand-50: #e8f2ef;
+  --brand-100: #d7e8e4;
+  --brand-200: #bad6cf;
+  --brand-500: #18756a;
+  --brand-600: #125d53;
+  --brand-700: #0c4c44;
+  --brand-gradient: var(--brand-600);
+  --ink-900: #121b19;
+  --ink-700: #394441;
+  --ink-500: #58635f;
+  --ink-400: #75807c;
+  --line: #dde2df;
+  --line-strong: #cfd5d2;
+  --line-control: #bfc9c5;
+  --canvas: #f8f9f7;
   --surface: #ffffff;
-  --surface-alt: #f8fafb;
+  --surface-alt: #f3f5f3;
 
   /* 语义色：紧迫度四档（急诊预检分诊共识 红/橙/黄/绿） */
   --danger-600: #c5281c;
@@ -69,7 +66,7 @@
   --r-full: 999px;
 
   /* 阴影：仅两层 */
-  --shadow-card: 0 1px 2px rgba(15, 31, 36, 0.04), 0 6px 20px rgba(15, 31, 36, 0.06);
+  --shadow-card: 0 1px 2px #17262108;
   --shadow-float: 0 8px 32px rgba(15, 31, 36, 0.18);
 
   --tabbar-h: 62px;
@@ -553,32 +550,59 @@ html.elder .tabbar button { min-height: 48px; }
   }
 }
 
-.signin {
-  display: grid;
-  place-items: center;
-  min-height: 100dvh;
-  padding: 20px;
-  background: radial-gradient(ellipse at top, var(--brand-100), transparent 62%), var(--canvas);
-}
-.signin-card {
-  width: min(100%, 420px);
-  min-width: 0;
-  padding: clamp(22px, 5vw, 36px);
-  box-shadow: 0 16px 55px #1536300d;
-}
-.signin-brand {
+button, summary { cursor: pointer; }
+button { color: inherit; }
+.ic { stroke-width: 1.65; }
+.tag { border: none; padding: 3px 9px; font-weight: 500; }
+.tag-danger { color: #9b3d33; background: #fbeae7; }
+.segments {
   display: flex;
-  gap: 10px;
-  align-items: center;
-  font-weight: 700;
-  color: var(--brand-600);
-  margin-bottom: 26px;
+  border-radius: 28px;
+  padding: 4px;
+  background: #ecefeb;
 }
-.signin h1 { font-size: 1.55rem; margin-bottom: 4px; }
-.signin form { display: grid; gap: 18px; margin: 26px 0 10px; }
-.signin summary { cursor: pointer; padding: 14px 0; }
-.signin details { margin-top: 14px; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
-#loginError { color: var(--danger-600); }
+.segments > * {
+  flex: 1;
+  text-decoration: none;
+  background: transparent;
+  color: var(--ink-500);
+  border: none;
+  padding: 5px 0;
+  border-radius: inherit;
+  text-align: center;
+  font-size: 1.03rem;
+}
+.segments :is([aria-current], [aria-selected=true]) {
+  background: white;
+  color: var(--brand-700);
+  font-weight: 700;
+  box-shadow: 0 2px 6px #15251c26;
+}
+.signin {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  justify-items: center;
+  padding: 32px 5.5% 24px;
+  text-align: center;
+}
+.signin-card { width: min(100%, 370px); align-self: center; }
+.signin h1 { font-size: 2.35rem; margin: 10px 0 2px; }
+.signin-card > p { color: var(--ink-500); font-size: 1.08rem; }
+.signin .segments { margin: clamp(24px, 6vh, 52px) 0 24px; }
+.signin [aria-current] { color: var(--ink-900); border-radius: 14px; }
+.signin form { text-align: left; }
+.signin :is(.input, .btn) { font-size: 1.09rem; height: 51px; border-radius: 10px; }
+.signin .input { border-color: var(--line-strong); padding-inline: 16px; }
+.signin .label { color: var(--ink-500); font-weight: 400; font-size: 1rem; }
+.signin .field + .field { margin-top: 16px; }
+.signin .btn { margin-top: 24px; letter-spacing: .35em; text-indent: .35em; }
+.signin summary { list-style: none; padding: 16px; font-size: 1rem; }
+.signin summary::-webkit-details-marker { display: none; }
+.signin details p { overflow-wrap: anywhere; text-align: left; font-size: .875rem; }
+.signin footer { margin-top: 16px; color: var(--ink-500); font-size: .81rem; }
+
 .note, .appt, .reading, .kv, .message { overflow-wrap: anywhere; }
 dialog .toast { position: sticky; bottom: 0; left: auto; transform: none; width: 100%; }
 dialog .toast:not(.show) { display: none; }

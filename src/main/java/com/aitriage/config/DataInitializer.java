@@ -310,6 +310,7 @@ public class DataInitializer implements ApplicationRunner {
         future.setVisitorId(visitorRepository.findAll().stream()
                 .filter(visitor -> "张伟".equals(visitor.getNameEnc())).findFirst().orElseThrow().getId());
         future.setScheduleId(tomorrowCard.getId());
+        future.setVisitTime("09:30");
         future.setSeqNo(tomorrowCard.getBooked());
         future.setStatus(AppointmentStatus.BOOKED);
         future.setSource(AppointmentSource.ONLINE);
@@ -324,6 +325,7 @@ public class DataInitializer implements ApplicationRunner {
         resp.setVisitorId(visitorRepository.findAll().stream()
                 .filter(visitor -> "赵敏".equals(visitor.getNameEnc())).findFirst().orElseThrow().getId());
         resp.setScheduleId(tomorrowResp.getId());
+        resp.setVisitTime("14:30");
         resp.setSeqNo(tomorrowResp.getBooked());
         resp.setStatus(AppointmentStatus.BOOKED);
         resp.setSource(AppointmentSource.ONLINE);

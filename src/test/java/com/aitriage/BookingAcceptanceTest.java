@@ -197,6 +197,32 @@ class BookingAcceptanceTest extends BaseIntegrationTest {
                 .andExpect(status().isForbidden());
     }
 
+    @Test
+    void timedBookingRespectsCapacityAndReleasesOnCancel() throws Exception {
+        Schedule schedule = openSchedule(LocalDate.now(clock).plusDays(1), Period.AM);
+        schedule.setQuota(7);
+        scheduleRepository.saveAndFlush(schedule);
+        Long first = visitorRepository.findByPatientIdOrderByIdAsc(1L).get(0).getId();
+        Long second = visitorRepository.findByPatientIdOrderByIdAsc(1L).get(1).getId();
+        MvcResult booked = timedBooking(first, schedule, "09:30", "timed-first")
+                .andExpect(status().isOk()).andReturn();
+        assertEquals("09:30", data(booked).path("visitTime").asText());
+        timedBooking(second, schedule, "09:30", "timed-full").andExpect(status().isConflict());
+        timedBooking(second, schedule, "14:00", "wrong-period").andExpect(status().isConflict());
+        timedBooking(first, schedule, "10:00", "timed-first").andExpect(status().isConflict());
+        mockMvc.perform(as(delete("/api/appointments/" + data(booked).path("id").asLong()), 1, "PATIENT"))
+                .andExpect(status().isOk());
+        timedBooking(second, schedule, "09:30", "timed-reuse").andExpect(status().isOk());
+    }
+
+    private org.springframework.test.web.servlet.ResultActions timedBooking(
+            Long visitor, Schedule schedule, String time, String key) throws Exception {
+        return mockMvc.perform(as(post("/api/appointments"), 1, "PATIENT")
+                .header("Idempotency-Key", key)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json(Map.of("visitorId", visitor, "scheduleId", schedule.getId(), "visitTime", time))));
+    }
+
     private Schedule openSchedule(LocalDate date, Period period) {
         return scheduleRepository.findAll().stream()
                 .filter(item -> item.getStatus() == ScheduleStatus.OPEN)

@@ -38,14 +38,10 @@ const portal = (() => {
         const account = login.elements.username;
         const code = login.elements.password;
         const error = document.querySelector("#loginError");
+        document.querySelector(`.segments a[href="${loginPage}"]`).setAttribute("aria-current", "page");
         if (staff) {
-            document.querySelector("#loginTitle").textContent = "院内登录";
-            document.querySelector("#loginIntro").textContent = "登录后按岗位权限进入门诊工作台";
             document.querySelector("#accountHint").textContent = "医师 DOCTOR.1、分诊台 NURSE.201、门诊管理 MANAGER.301、系统管理 ADMIN.401";
             account.value = "DOCTOR.1";
-            const link = document.querySelector("#switchPortal");
-            link.href = "/login.html";
-            link.textContent = "切换到患者端";
         }
         code.addEventListener("input", () => {
             const line = code.value.trim().match(/^([A-Za-z]+\.\d+)=(.+)$/);

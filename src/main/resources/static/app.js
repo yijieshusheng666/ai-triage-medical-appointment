@@ -181,7 +181,7 @@
         const first = state.visitors[0] ? state.visitors[0].id : null;
         state.triageVisitorId = state.triageVisitorId || first;
         state.reportVisitorId = first;
-        fillSelect($("#triageVisitor"), options, "id", (item) => item.label, state.triageVisitorId);
+        fillSelect($("#triageVisitor"), state.visitors, "id", (item) => item.name, state.triageVisitorId);
         fillSelect($("#reportVisitor"), options, "id", (item) => item.label, first);
         fillSelect($("#bookVisitor"), options, "id", (item) => item.label, first);
         const self = $("#visitorRelation option[value=SELF]");
@@ -273,7 +273,11 @@
         $$(".subpanel").forEach((panel) => {
             panel.hidden = panel.id !== `sub-${name}`;
         });
-        if (name === "appointments") loadAppointments().catch(handleError);
+        if (name === "appointments") {
+            state.appointmentFilter = "ALL";
+            renderAppointmentFilters();
+            loadAppointments().catch(handleError);
+        }
         if (name === "reports") loadReports().catch(handleError);
         if (name === "visitors") loadVisitorList().catch(handleError);
     }
@@ -301,35 +305,29 @@
         const container = $("#homeNext");
         const upcoming = state.appointments
             .filter(item => item.canCheckin || item.canChange || (item.queueNo && item.date === todayString()))
-            .sort((a, b) => (a.date + a.period).localeCompare(b.date + b.period));
+            .sort((a, b) => (a.date + a.period + (a.visitTime || "")).localeCompare(b.date + b.period + (b.visitTime || "")));
         const next = upcoming[0];
         if (!next) {
             container.innerHTML = emptyState("暂无待就诊的预约", `<button type="button" class="btn btn-soft btn-sm" data-go="booking">去挂号</button>`);
             return;
         }
-        const canCheckin = next.canCheckin;
+        const [, month, day] = next.date.split("-");
         container.innerHTML = `
-            <div class="next-appt">
-                <div class="next-appt__date">
-                    <span>${esc(weekdayLabel(next.date))}</span>
-                    <b>${esc(shortDate(next.date))}</b>
-                    <span>${esc(next.periodLabel)}</span>
-                </div>
-                <div class="next-appt__body">
-                    <div class="next-appt__title">${esc(next.deptName)} · ${esc(next.doctorName)}</div>
-                    <div class="small muted truncate">${esc(next.visitorName)} · 序号 ${esc(next.seqNo)} · ${esc(next.location || "以院内指引为准")}</div>
-                    <div class="row" style="margin-top:6px;">
-                        ${statusTag(next.status)}
-                        ${next.queueNo ? `<strong>候诊号 ${esc(next.queueNo)}</strong>` : ""}
-                        ${canCheckin ? `<button type="button" class="btn btn-sm" data-action="checkin" data-id="${esc(next.id)}">签到</button>` : ""}
-                        <button type="button" class="btn btn-ghost btn-sm" data-quick="appointments">查看详情</button>
-                    </div>
-                </div>
-            </div>
-        `;
+            <button class="next-visit" data-quick="appointments">
+                <span class="bar"><strong>${esc(next.deptName)} · ${esc(next.doctorName)} ${esc(next.doctorTitle)}</strong>${statusTag(next.status)}</span>
+                <span>${icon("calendar", "ic-sm")} ${Number(month)}月${Number(day)}日 ${weekdayLabel(next.date)} ${esc(next.visitTime || next.periodLabel)}</span>
+                <span class="bar">${esc(next.location || "以院内指引为准")} · ${next.queueNo ? `已签到，排队号 ${esc(next.queueNo)}` : "请提前15分钟到院"} ${icon("chevron","ic-sm")}</span>
+            </button>`;
     }
 
-    /* ---------------- 智能问诊 ---------------- */
+    function showReminders() {
+        const visits = state.appointments.filter(a => a.date >= todayString() && (a.suspended || a.canChange || a.canCheckin));
+        $("#reminderList").innerHTML = visits.map(a => `<div class="item">
+            <strong>${esc(a.visitorName)} · ${esc(a.deptName)} ${esc(a.doctorName)}</strong>
+            <p>${esc(a.date)} ${esc(a.visitTime || a.periodLabel)} · ${a.suspended ? "停诊取消，请重新预约" : "请提前15分钟到院"}</p>
+        </div>`).join("") || emptyState("暂无待处理的就诊提醒");
+        $("#reminders").showModal();
+    }
 
     function scrollChat() {
         const chat = $("#chat");
@@ -382,17 +380,10 @@
         appendMessage(html, "ai", true);
     }
 
-    function renderCollected() {
-        const box = $("#collected");
-        if (!state.collected.length) {
-            box.hidden = true;
-            box.innerHTML = "";
-            return;
-        }
-        box.hidden = false;
-        box.innerHTML = `<span class="collected__label">已采集</span>` + state.collected.map((item) =>
-            `<span class="tag tag-brand">${esc(FIELD_LABEL[item.field] || item.field)}：${esc(item.answer)}</span>`
-        ).join("");
+    function renderCollected(names) {
+        const tags = names?.length ? names : state.collected.map(item => item.answer);
+        $("#symptomCount").textContent = `已收集 ${tags.length} 项${names?.length ? "症状" : "信息"}`;
+        $("#collected").innerHTML = tags.map(name => `<span class="tag tag-brand">${esc(name)}</span>`).join("");
     }
 
     function renderOptions() {
@@ -412,7 +403,8 @@
 
     function setComposerMode(phase) {
         state.triagePhase = phase;
-        $("#skipTriage").hidden = phase === "done";
+        $("#skipTriage").hidden = !!state.emergencyRisk;
+        $("#roundProgress").value = Math.min(MAX_ROUNDS, state.answerRounds + (phase !== "idle" ? 1 : 0));
         $("#answerInput").maxLength = phase === "idle" ? 1000 : 500;
         const composer = $("#composer");
         const input = $("#answerInput");
@@ -420,22 +412,24 @@
         const badge = $("#roundBadge");
         if (phase === "idle") {
             composer.hidden = false;
-            input.placeholder = "用一句话描述主要不适，例如：这两天胸口闷，爬楼特别喘";
+            input.placeholder = "请描述主要不适…";
             input.value = "";
             hint.textContent = `按 Enter 发送，Shift + Enter 换行；最多追问 ${MAX_ROUNDS} 轮。`;
             badge.hidden = true;
         } else if (phase === "chatting") {
             composer.hidden = false;
-            input.placeholder = "回答追问；没有的情况可以直接说“没有”";
+            input.placeholder = "请输入回答…";
             input.value = "";
             hint.textContent = `第 ${state.answerRounds + 1} 轮追问（最多 ${MAX_ROUNDS} 轮），可点上方选项快速回答。`;
             badge.hidden = false;
             badge.textContent = `第 ${state.answerRounds + 1}/${MAX_ROUNDS} 轮`;
         } else {
-            composer.hidden = true;
+            composer.hidden = !!state.emergencyRisk;
+            input.placeholder = "补充症状描述…";
+            input.value = "";
             hint.textContent = "本次问诊已完成，可查看下方导诊建议或重新问诊。";
             badge.hidden = false;
-            badge.textContent = "已完成";
+            badge.textContent = `第 ${$("#roundProgress").value}/${MAX_ROUNDS} 轮`;
         }
         renderOptions();
     }
@@ -445,6 +439,7 @@
         state.pendingQuestions = [];
         state.answerRounds = 0;
         state.collected = [];
+        state.transcript = [];
         state.emergencyOverride = false;
         state.emergencyRisk = false;
         $("#triageLinkNotice").hidden = true;
@@ -473,6 +468,7 @@
             hideTyping();
             state.triageSessionId = data.sessionId;
             state.pendingQuestions = data.questions || [];
+            state.transcript.push(text);
             state.collected.push({field: "symptom", answer: text.length > 14 ? `${text.slice(0, 14)}…` : text});
             renderCollected();
             if (data.notice) appendMessage(data.notice, "ai");
@@ -506,6 +502,7 @@
             });
             hideTyping();
             if (field) {
+                state.transcript.push(`${FIELD_LABEL[field] || field}：${text}`);
                 state.collected.push({field, answer: text.length > 12 ? `${text.slice(0, 12)}…` : text});
                 renderCollected();
             }
@@ -532,7 +529,14 @@
             toast(state.triagePhase === "idle" ? "请先描述主要不适" : "请输入回答", true);
             return;
         }
-        if (state.sending || state.triagePhase === "done") return;
+        if (state.sending || state.emergencyRisk) return;
+        if (state.triagePhase === "done") {
+            const combined = [...state.transcript, value].join("。");
+            if (combined.length > 1000) return toast("问诊内容过长，请重新问诊并简述症状", true);
+            if (!window.confirm("将结合此前描述和补充内容重新问诊，是否继续？")) return;
+            resetTriage();
+            return submitComposer(combined);
+        }
         if (value.length > $("#answerInput").maxLength) {
             toast("输入内容过长，请精简后再发送", true);
             return;
@@ -556,43 +560,39 @@
         if (!state.emergencyRisk) linkTriageToBooking(result);
         state.pendingQuestions = [];
         setComposerMode("done");
-        appendMessage("已根据你的描述生成导诊建议，请查看下方结果。", "ai");
+        renderCollected(result.symptomNames);
+        const chat = $("#chat");
+        const complaint = chat.querySelector(".msg--user");
+        if (complaint) {
+            const history = document.createElement("details");
+            history.innerHTML = "<summary>查看问诊记录</summary>";
+            history.append(...chat.children);
+            chat.append(history, complaint);
+            chat.scrollTop = 0;
+        }
         renderTriageResult(result);
         const card = $("#triageResultCard");
         card.hidden = false;
-        card.scrollIntoView({block: "nearest", behavior: "smooth"});
+        if (result.emergency) card.scrollIntoView({block: "start"});
+        else window.scrollTo(0, 0);
     }
 
     function renderTriageResult(result) {
         const box = $("#triageResult");
         state.triageDeptId = result.deptFirst.id;
         state.triageDeptName = result.deptFirst.name;
-        const symptomNames = result.symptomNames && result.symptomNames.length
-            ? result.symptomNames.join("、")
-            : "暂未匹配到标准症状";
-        const altHtml = (result.deptAlt || []).length
-            ? `<div><dt>备选科室</dt><dd>${result.deptAlt.map((dept) => `<span class="tag tag-neutral">${esc(dept.name)}</span>`).join(" ")}</dd></div>`
-            : "";
         const ruleHtml = (result.ruleHits || []).length
             ? `<div><dt>命中依据</dt><dd class="xs muted">${result.ruleHits.map((rule) => `${esc(rule.id)} ${esc(rule.name)}`).join("；")}</dd></div>`
             : "";
 
+        $("#urgency").innerHTML = urgencyTag(result.urgency, result.urgencyLabel);
+        const alternatives = (result.deptAlt || []).map(dept => esc(dept.name)).join("、");
         let html = `
-            <div class="result-banner urgency-${esc(result.urgency)}">
-                <span class="result-banner__icon">${icon(result.urgency === "NORMAL" ? "check" : "alert")}</span>
-                <div class="grow">
-                    <div class="result-banner__label">建议就诊科室</div>
-                    <div class="result-banner__dept">${esc(result.deptFirst.name)}</div>
-                    <div class="result-banner__advice">${esc(result.urgencyAdvice || "")}</div>
-                </div>
-                ${urgencyTag(result.urgency, result.urgencyLabel)}
-            </div>
-            <dl class="kv">
-                <div><dt>识别症状</dt><dd>${esc(symptomNames)}</dd></div>
-                ${altHtml}
-                <div><dt>推荐理由</dt><dd>${esc(result.reason || "")}</dd></div>
-                ${ruleHtml}
-            </dl>
+            <h2>首选科室：${esc(result.deptFirst.name)}</h2>
+            ${alternatives ? `<p class="muted">备选：${alternatives}</p>` : ""}
+            <p class="reason">${result.symptomNames?.length ? `已识别${esc(result.symptomNames.join("、"))}，` : ""}${esc(result.urgencyAdvice)}</p>
+            ${result.reason ? `<details><summary>查看推荐理由</summary>${esc(result.reason)}</details>` : ""}
+            ${ruleHtml ? `<details><summary>推荐依据</summary><dl class="kv">${ruleHtml}</dl></details>` : ""}
         `;
 
         if (result.emergency) {
@@ -614,18 +614,11 @@
                     <button type="button" class="btn btn-ghost" id="overrideEmergencyBooking">我仍要预约门诊</button>
                 </div>
             `;
-        } else {
-            html += `
-                <div class="divider"></div>
-                <div class="card-head" style="margin-bottom: var(--sp-2);">
-                    <h3 class="card-title" style="font-size: var(--fs-md);">该科室可预约医生</h3>
-                    <button type="button" class="btn btn-ghost btn-sm" id="goBookingFromTriage">查看全部号源</button>
-                </div>
-                <div id="triageDoctorList" class="list">${skeleton(2)}</div>
-            `;
         }
-
-        html += `<p class="xs muted" style="margin-top: var(--sp-3);">${esc(result.disclaimer || "本建议仅供参考，请以医师诊断为准")}</p>`;
+        html += `<p class="small muted">${esc(result.disclaimer || "仅供参考，请以医师诊断为准")}</p>`;
+        if (!result.emergency) {
+            html += `<button class="btn btn-block" id="goBookingFromTriage">预约${esc(result.deptFirst.name)}</button>`;
+        }
         box.innerHTML = html;
 
         const go = $("#goBookingFromTriage");
@@ -639,36 +632,6 @@
         if (override) {
             override.addEventListener("click", () => $("#emergencyDialog").showModal());
         }
-        if (!result.emergency) {
-            loadTriageDoctors(result.deptFirst.id).catch(handleError);
-        }
-    }
-
-    async function loadTriageDoctors(deptId) {
-        const container = $("#triageDoctorList");
-        if (!container) return;
-        const [staff, schedules] = await Promise.all([
-            api(`/api/doctors?deptId=${encodeURIComponent(deptId)}`),
-            api(`/api/schedules?deptId=${encodeURIComponent(deptId)}`),
-        ]);
-        const available = new Set(schedules.items.filter(slotAvailable).map(item => item.doctorId));
-        const doctors = staff.filter(doctor => available.has(doctor.id));
-        if (!doctors.length) {
-            container.innerHTML = emptyState("该科室暂无可预约医生");
-            return;
-        }
-        container.innerHTML = doctors.slice(0, 3).map((doctor) => `
-            <button type="button" class="doctor" data-triage-doctor="${esc(doctor.id)}">
-                <span class="avatar">${esc(String(doctor.name || "").slice(0, 1))}</span>
-                <span class="doctor__body">
-                    <span class="doctor__name">${esc(doctor.name)}
-                        <span class="tag tag-neutral">${esc(doctor.title || "医师")}</span>
-                    </span>
-                    <span class="doctor__exp">${esc(doctor.expertise || "")}</span>
-                </span>
-                <span class="btn btn-soft btn-sm">预约</span>
-            </button>
-        `).join("");
     }
 
     function linkTriageToBooking(result) {
@@ -722,10 +685,14 @@
     }
 
     function setBookingStep(step) {
+        window.scrollTo(0, 0);
+        $("#bookingDock").hidden = true;
         const order = ["dept", "doctor", "slot"];
         const index = order.indexOf(step);
         $$("#bookingSteps li").forEach((li) => {
             const liIndex = order.indexOf(li.dataset.step);
+            $("button", li).disabled = liIndex >= index;
+            $(".step-dot", li).textContent = liIndex < index ? "✓" : liIndex + 1;
             li.classList.toggle("done", liIndex < index);
             if (liIndex === index) {
                 li.setAttribute("aria-current", "step");
@@ -733,6 +700,15 @@
                 li.removeAttribute("aria-current");
             }
         });
+    }
+
+    function doctorPhoto(id) {
+        const n = (Number(id) - 1) % 16;
+        return `<span class="portrait" aria-hidden="true" style="background-position:${n % 4 * 100 / 3}% ${Math.floor(n / 4) * 100 / 3}%"></span>`;
+    }
+
+    function availableCount(item) {
+        return item.bookable ? item.slots.reduce((sum, slot) => sum + (slot.ended ? 0 : slot.remaining), 0) : 0;
     }
 
     async function selectDept(deptId, deptName) {
@@ -762,7 +738,7 @@
         if (state.selectedDeptId !== Number(deptId)) return;
         const availability = new Map();
         (scheduleData.items || []).forEach((item) => {
-            if (!slotAvailable(item)) return;
+            if (!availableCount(item)) return;
             const current = availability.get(item.doctorId);
             if (!current || String(item.date) < String(current.date)) {
                 availability.set(item.doctorId, item);
@@ -772,11 +748,12 @@
             container.innerHTML = emptyState("该科室暂无可预约医生");
             return;
         }
+        state.doctors = doctors;
         container.innerHTML = doctors.map((doctor) => {
             const next = availability.get(doctor.id);
             return `
                 <button type="button" class="doctor" data-doctor-id="${esc(doctor.id)}" data-doctor-name="${esc(doctor.name)}" aria-pressed="false">
-                    <span class="avatar">${esc(String(doctor.name || "").slice(0, 1))}</span>
+                    ${doctorPhoto(doctor.id)}
                     <span class="doctor__body">
                         <span class="doctor__name">${esc(doctor.name)}
                             <span class="tag tag-neutral">${esc(doctor.title || "医师")}</span>
@@ -784,14 +761,13 @@
                         <span class="doctor__exp">${esc(doctor.expertise || "")}</span>
                         <span class="doctor__meta">
                             ${next
-                                ? `<span class="ok">最早 ${esc(shortDate(next.date))} ${esc(next.periodLabel)} · 余 ${esc(next.remaining)}</span>`
+                                ? `<span class="ok">最早 ${esc(shortDate(next.date))} ${esc(next.periodLabel)} · 余 ${availableCount(next)}</span>`
                                 : '<span class="none">近期暂无号源</span>'}
                         </span>
                     </span>
                 </button>
             `;
         }).join("");
-        $("#doctorCard").scrollIntoView({block: "nearest", behavior: "smooth"});
     }
 
     async function selectDoctor(doctorId) {
@@ -802,11 +778,14 @@
         $("#slotCard").hidden = false;
         $("#credentialCard").hidden = true;
         setBookingStep("slot");
-        const doctor = $$("#doctorList .doctor").find((button) => Number(button.dataset.doctorId) === state.selectedDoctorId);
-        $("#slotDoctorName").textContent = doctor ? doctor.dataset.doctorName : "";
+        const doctor = state.doctors.find(item => item.id === state.selectedDoctorId);
+        $("#slotDoctorName").innerHTML = `${doctorPhoto(doctor.id)}
+            <div><strong>${esc(doctor.name)}</strong>
+            <p>${esc(doctor.title)} · ${esc(state.selectedDeptName)}</p>
+            ${doctor.expertise ? `<span>擅长：${esc(doctor.expertise)}</span>` : ""}</div>`;
         $("#doctorCard").classList.add("is-compact");
         $("#doctorPicked").hidden = false;
-        $("#doctorPickedName").textContent = doctor ? doctor.dataset.doctorName : "";
+        $("#doctorPickedName").textContent = doctor.name;
         $("#dateStrip").innerHTML = "";
         $("#scheduleList").innerHTML = skeleton(2);
         await loadSchedules(state.selectedDoctorId);
@@ -836,8 +815,8 @@
             return;
         }
         const dates = Array.from(new Set(items.map((item) => item.date))).sort();
-        const bookableDates = dates.filter((date) => items.some((item) => item.date === date && slotAvailable(item)));
-        state.selectedDate = bookableDates[0] || dates[0];
+        const bookableDates = dates.filter((date) => items.some((item) => item.date === date && availableCount(item)));
+        if (!dates.includes(state.selectedDate)) state.selectedDate = bookableDates[0] || dates[0];
         renderDateStrip(dates, items);
         renderSlots(items);
     }
@@ -846,7 +825,7 @@
         const strip = $("#dateStrip");
         strip.innerHTML = dates.map((date) => {
             const dayItems = items.filter((item) => item.date === date);
-            const remaining = dayItems.filter(slotAvailable).reduce((sum, item) => sum + item.remaining, 0);
+            const remaining = dayItems.reduce((sum, item) => sum + availableCount(item), 0);
             const past = dayItems.every((item) => slotReason(item) === "past");
             const stateText = remaining > 0 ? `余 ${remaining}` : past ? "已过时" : "约满";
             return `
@@ -854,10 +833,12 @@
                         aria-pressed="${String(date === state.selectedDate)}">
                     <span class="date-chip__week">${esc(weekdayLabel(date))}</span>
                     <span class="date-chip__day">${esc(shortDate(date))}</span>
-                    <span class="date-chip__state">${stateText}</span>
+                    <span class="sr-only">${stateText}</span>
                 </button>
             `;
         }).join("");
+        const selected = $("[aria-pressed=true]", strip);
+        if (selected) strip.scrollLeft = selected.offsetLeft - strip.offsetLeft;
     }
 
     function slotReason(item) {
@@ -896,7 +877,24 @@
             container.innerHTML = emptyState("该日期暂无号源");
             return;
         }
-        container.innerHTML = dayItems.map((item) => slotHtml(item, "data-schedule-id")).join("");
+        container.innerHTML = dayItems.map(item => `
+            <h3>${esc(item.periodLabel)}时段</h3>
+            <div class="time-grid">${item.slots.map(slot => `
+                <button class="slot" data-schedule-id="${item.id}" data-time="${slot.time}" aria-pressed="false"
+                        ${slot.ended || !item.bookable || !slot.remaining ? "disabled" : ""}>
+                    ${slot.time}<span>${slot.ended ? "已过时" : slot.remaining ? `余${slot.remaining}` : "约满"}</span>
+                </button>`).join("")}
+            </div>`).join("");
+        $("#bookingDock").hidden = false;
+        updateSelection(dayItems.find(availableCount) || dayItems[0]);
+    }
+
+    function updateSelection(schedule, time) {
+        state.selectedSchedule = schedule;
+        state.visitTime = time;
+        $("#bookingFee").innerHTML = `<strong>¥${schedule.fee}</strong> ${esc(schedule.regTypeLabel)}号`;
+        $("#reviewSlot").disabled = !time;
+        $("#reviewSlot").textContent = time ? `确认预约 ${time}` : "请选择时间";
     }
 
     function openBookDialog(scheduleId) {
@@ -914,12 +912,13 @@
         $("#bookSummary").innerHTML = `
             <div class="item">
                 <div class="row" style="justify-content: space-between;">
-                    <strong>${esc(schedule.date)} ${esc(schedule.periodLabel)}</strong>
+                    <strong>${esc(schedule.date)} ${esc(state.visitTime)}</strong>
                     <span class="tag tag-brand">${esc(schedule.regTypeLabel)}号</span>
                 </div>
                 <div class="small muted" style="margin-top: 4px;">
                     ${esc(schedule.deptName)} · ${esc(schedule.doctorName)}<br>
-                    就诊地点：${esc(schedule.location || "以院内指引为准")} · 剩余 ${esc(schedule.remaining)}
+                    就诊地点：${esc(schedule.location || "以院内指引为准")} · 演示费用 ¥${schedule.fee}<br>
+                    退改截止时间为就诊当日 ${schedule.period === "AM" ? "08:00" : "14:00"}
                 </div>
             </div>
         `;
@@ -952,6 +951,7 @@
                 body: {
                     visitorId,
                     scheduleId: state.selectedSchedule.id,
+                    visitTime: state.visitTime,
                     triageSessionId: state.triagePhase === "done" ? state.triageSessionId : null,
                     emergencyOverrideConfirmed: state.emergencyOverride && $("#emergencyConfirm").checked,
                 },
@@ -967,6 +967,9 @@
                 state.emergencyOverride = true;
                 $("#emergencyConfirmWrap").hidden = false;
                 $("#emergencyDialog").showModal();
+            } else if (error.status === 409) {
+                $("#bookDialog").close();
+                loadSchedules(state.selectedDoctorId).catch(handleError);
             }
             handleError(error);
         } finally {
@@ -994,7 +997,7 @@
                     </div>
                     <div style="text-align:right;">
                         <div class="xs" style="opacity:.9;">就诊时间</div>
-                        <div style="font-weight:700;">${esc(appointment.date)} ${esc(appointment.periodLabel)}</div>
+                        <div style="font-weight:700;">${esc(appointment.date)} ${esc(appointment.visitTime || appointment.periodLabel)}</div>
                     </div>
                 </div>
                 <div class="ticket__body">
@@ -1023,6 +1026,12 @@
     function downloadCalendar(appointment) {
         const date = String(appointment.date).replaceAll("-", "");
         const times = appointment.period === "AM" ? ["000000", "040000"] : ["060000", "093000"];
+        if (appointment.visitTime) {
+            const start = Date.parse(`${appointment.date}T${appointment.visitTime}:00+08:00`);
+            [0, 30].forEach((minutes, i) => {
+                times[i] = new Date(start + minutes * 60000).toISOString().slice(11, 19).replaceAll(":", "");
+            });
+        }
         const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z");
         const escapeText = value => String(value || "").replace(/[\\;,]/g, "\\$&").replace(/[\r\n]+/g, "\\n");
         const lines = [
@@ -1127,7 +1136,7 @@
             return `<div class="appt">
                 <div class="appt__head">
                     <div>
-                        <div class="appt__title">${esc(appointment.date)} ${esc(appointment.periodLabel)} · ${esc(appointment.deptName)}</div>
+                        <div class="appt__title">${esc(appointment.date)} ${esc(appointment.visitTime || appointment.periodLabel)} · ${esc(appointment.deptName)}</div>
                         <div class="appt__meta">${esc(appointment.doctorName)} · 就诊人 ${esc(appointment.visitorName)} · 序号 ${esc(appointment.seqNo)}</div>
                         <div class="appt__meta">${esc(appointment.location || "以院内指引为准")} · 单号 ${esc(appointment.id)}</div>
                     </div>
@@ -1144,7 +1153,7 @@
 
     async function cancelAppointment(id) {
         const item = state.appointments.find(a => String(a.id) === id);
-        if (!item || !window.confirm(`确认退掉 ${item.visitorName} 在 ${item.date} ${item.periodLabel} 的${item.deptName}预约？退号后号源立即释放。`)) return;
+        if (!item || !window.confirm(`确认退掉 ${item.visitorName} 在 ${item.date} ${item.visitTime || item.periodLabel} 的${item.deptName}预约？退号后号源立即释放。`)) return;
         await api(`/api/appointments/${id}`, {method: "DELETE"});
         toast("退号成功");
         await loadAppointments();
@@ -1164,7 +1173,7 @@
         const appointment = state.appointments.find((item) => Number(item.id) === Number(id));
         if (!appointment) return;
         state.rescheduleAppointment = appointment;
-        $("#rescheduleHint").textContent = `${appointment.date} ${appointment.periodLabel} ${appointment.deptName} ${appointment.doctorName}，请选择同科室新号源。`;
+        $("#rescheduleHint").textContent = `${appointment.date} ${appointment.visitTime || appointment.periodLabel} ${appointment.deptName} ${appointment.doctorName}，请选择同科室新号源。`;
         $("#rescheduleSchedules").innerHTML = skeleton(2);
         $("#rescheduleDialog").showModal();
         const data = await api(`/api/schedules?deptId=${encodeURIComponent(appointment.deptId)}`);
@@ -1218,31 +1227,10 @@
 
     /* ---------------- 报告 ---------------- */
 
-    function parseRange(text) {
-        const match = String(text || "").match(/(-?\d+(?:\.\d+)?)\s*[-~至]\s*(-?\d+(?:\.\d+)?)/);
-        if (!match) return null;
-        const min = parseFloat(match[1]);
-        const max = parseFloat(match[2]);
-        return max > min ? {min, max} : null;
-    }
-
-    function rangeBar(value, rangeText, abnormal) {
-        const range = parseRange(rangeText);
-        const numeric = parseFloat(String(value).replace(/[^\d.-]/g, ""));
-        if (!range || Number.isNaN(numeric)) return "";
-        const pad = (range.max - range.min) * 0.25;
-        const low = range.min - pad;
-        const high = range.max + pad;
-        const pct = (x) => Math.max(0, Math.min(100, ((x - low) / (high - low)) * 100));
-        return `<div class="range-bar ${abnormal ? "is-abnormal" : ""}" aria-hidden="true">
-            <span class="range-bar__span" style="left:${pct(range.min)}%;width:${pct(range.max) - pct(range.min)}%"></span>
-            <span class="range-bar__dot" style="left:${pct(numeric)}%"></span>
-        </div>`;
-    }
-
     const loadReports = portal.withRetry("#reportList", fetchReports);
 
     async function fetchReports() {
+        $("#reportSelector").hidden = false;
         const select = $("#reportVisitor");
         if (!select.value && state.visitors[0]) select.value = String(state.visitors[0].id);
         const visitorId = Number(select.value);
@@ -1288,43 +1276,30 @@
         const report = await api(`/api/reports/${reportId}`);
         if (Number(reportId) !== state.selectedReportId) return;
         const items = report.items || [];
-        const abnormalCount = items.filter((item) => item.abnormal).length;
-        const summary = !items.length ? '<div class="note note-warn">项目数据暂不可用，请核对原始报告。</div>'
-            : items.some(item => item.needsReview) ? '<div class="note note-warn">部分结果与参考范围标记不一致，请联系医师核对。</div>'
-            : abnormalCount
-            ? `<div class="abnormal-summary">${icon("alert")}<span>共 ${items.length} 项，其中 ${abnormalCount} 项超出参考范围，请以医师解读为准</span></div>`
-            : `<div class="note" style="margin-bottom: var(--sp-3);">${icon("check")}<span>共 ${items.length} 项，均在参考范围内</span></div>`;
-        const rows = items.map((item) => `
-            <tr>
-                <td data-label="项目">${esc(item.name)}</td>
-                <td data-label="结果">
-                    <span class="result-value ${item.abnormal ? "is-abnormal" : ""}">${esc(item.value)} ${esc(item.unit || "")}</span>
-                    ${rangeBar(item.value, item.referenceRange, item.abnormal)}
-                </td>
-                <td data-label="参考区间" class="muted">${esc(item.referenceRange || "—")}</td>
-                <td data-label="提示">${item.abnormal
-                    ? `<span class="tag tag-danger">异常 · ${esc(item.abnormalText || "超出参考范围")}</span>`
-                    : item.needsReview ? '<span class="tag tag-warn">待核对</span>' : '<span class="tag tag-ok">正常</span>' }</td>
-            </tr>
-        `).join("");
+        const visitor = state.visitors.find(v => v.id === state.reportVisitorId);
+        const rows = items.map(item => {
+            const label = (item.abnormalText || "异常").replace(/^([↑↓])\s*(.+)$/, "$2 $1");
+            const badge = item.needsReview ? '<span class="tag tag-warn">待核对</span>'
+                : item.abnormal ? `<span class="tag tag-danger">${esc(label)}</span>` : '<span class="tag tag-brand">正常</span>';
+            return `<div class="measurement"><span>${esc(item.name)}</span>
+                <span><strong>${esc(item.value)}</strong> <small>${esc(item.unit)}</small></span>${badge}</div>`;
+        }).join("");
+        $("#reportSelector").hidden = true;
         $("#reportDetail").innerHTML = `
+            <div class="bar"><h2>${esc(report.type)}</h2><span class="tag tag-brand">已发布</span></div>
+            <p class="report-date">${esc(visitor?.name)} · ${icon("calendar","ic-sm")} ${esc(formatDateTime(report.publishedAt))}</p>
             ${report.criticalAlert ? `<div class="note note-danger">${esc(report.criticalAlert)}</div>` : ""}
-            ${summary}
-            <div class="table-wrap">
-                <table class="report-table">
-                    <thead><tr><th>项目</th><th>结果</th><th>参考区间</th><th>提示</th></tr></thead>
-                    <tbody>${rows}</tbody>
-                </table>
-            </div>
-            <p class="small" style="margin-top: var(--sp-3);"><strong>结论文本：</strong>${esc(report.conclusion || "")}</p>
-            <p class="xs muted" style="margin-top: var(--sp-2);">报告类型 ${esc(report.type)} · 报告医师 ${esc(report.doctorName || "")} · 发布时间 ${esc(formatDateTime(report.publishedAt))}</p>
-            <button type="button" class="btn btn-block" id="viewReading" style="margin-top: var(--sp-3);">查看通俗解读</button>
-        `;
-        $("#viewReading").addEventListener("click", () => loadReading(reportId).catch(handleError));
-        card.scrollIntoView({block: "nearest", behavior: "smooth"});
+            ${items.some(item => item.needsReview) ? '<div class="note note-warn">部分结果与参考范围标记不一致，请联系医师核对。</div>' : ""}
+            ${rows || '<div class="note note-warn">项目数据暂不可用，请核对原始报告。</div>'}
+            <details><summary>参考区间与原始结论</summary>
+                ${items.map(item => `<p>${esc(item.name)}　${esc(item.referenceRange || "—")} ${esc(item.unit)}</p>`).join("")}
+                <p>${esc(report.conclusion)}</p><p>报告医师　${esc(report.doctorName)}</p>
+            </details>`;
+        window.scrollTo(0, 0);
+        await loadReading(reportId, report.criticalAlert);
     }
 
-    async function loadReading(reportId) {
+    async function loadReading(reportId, shownAlert) {
         const reading = await api(`/api/reports/${reportId}/reading`);
         if (Number(reportId) !== state.selectedReportId) return;
         const card = $("#reportReadingCard");
@@ -1332,18 +1307,17 @@
         if (!reading.available) {
             $("#reportReading").innerHTML = `<div class="note note-warn">${icon("alert")}<span>${esc(reading.message || "解读暂不可用")}</span></div>`;
         } else {
-            const critical = reading.criticalAlert
+            const critical = reading.criticalAlert && reading.criticalAlert !== shownAlert
                 ? `<div class="note note-danger">${icon("alert")}<span>${esc(reading.criticalAlert)}</span></div>` : "";
             $("#reportReading").innerHTML = `
                 ${critical}
                 <div class="reading">
                     <p>${esc(reading.summary || "")}</p>
-                    <p>${esc(reading.abnormalNotes || "")}</p>
+                    ${reading.abnormalNotes ? `<details><summary>查看指标说明</summary>${esc(reading.abnormalNotes)}</details>` : ""}
                 </div>
                 <p class="xs muted" style="margin-top: var(--sp-2);">解读仅帮助理解异常指标，不构成诊断；${esc(reading.disclaimer || "请以医师诊断为准")}</p>
             `;
         }
-        card.scrollIntoView({block: "nearest", behavior: "smooth"});
     }
 
     /* ---------------- 关怀模式 ---------------- */
@@ -1353,7 +1327,6 @@
         const apply = (on) => {
             document.documentElement.classList.toggle("elder", on);
             button.setAttribute("aria-pressed", String(on));
-            button.textContent = on ? "已开启" : "开启";
             try {
                 localStorage.setItem("aitriage-elder", on ? "1" : "0");
             } catch (ignored) {
@@ -1404,6 +1377,22 @@
     /* ---------------- 事件绑定 ---------------- */
 
     function bindEvents() {
+        $("#notifications").addEventListener("click", showReminders);
+        $("#backReports").addEventListener("click", () => switchSub("reports"));
+        $("#bookingBack").addEventListener("click", () => {
+            if (state.selectedDoctorId) $("#changeDoctor").click();
+            else if (state.selectedDeptId) $("#changeDept").click();
+            else switchTab("home");
+        });
+        $("#bookingSearch").addEventListener("click", () => {
+            $("#changeDept").click();
+            $("#deptSearch").focus();
+        });
+        $("#bookingSteps").addEventListener("click", event => {
+            const step = event.target.closest("li.done");
+            if (step) $(step.dataset.step === "dept" ? "#changeDept" : "#changeDoctor").click();
+        });
+        $("#reviewSlot").addEventListener("click", () => openBookDialog(state.selectedSchedule.id));
         $$("nav.tabbar button").forEach((button) => {
             button.addEventListener("click", () => switchTab(button.dataset.tab));
         });
@@ -1419,6 +1408,7 @@
             if (quick) {
                 const target = quick.dataset.quick;
                 if (target === "depts") {
+                    $("#changeDept").click();
                     switchTab("booking");
                 } else {
                     openMine(target);
@@ -1445,13 +1435,6 @@
         });
 
         $("#restartTriage").addEventListener("click", () => resetTriage());
-
-        $("#triageResult").addEventListener("click", (event) => {
-            const button = event.target.closest("[data-triage-doctor]");
-            if (!button) return;
-            linkTriageToBooking({deptFirst: {name: state.triageDeptName}, urgencyLabel: ""});
-            jumpToBooking(state.triageDeptId, state.triageDeptName, button.dataset.triageDoctor).catch(handleError);
-        });
 
         $("#triageVisitor").addEventListener("change", (event) => {
             if (state.triageSessionId && !window.confirm("切换就诊人将清空当前页面的问诊内容，是否继续？")) {
@@ -1532,7 +1515,8 @@
         $("#scheduleList").addEventListener("click", (event) => {
             const button = event.target.closest("[data-schedule-id]");
             if (!button || button.disabled) return;
-            openBookDialog(button.dataset.scheduleId);
+            $$("#scheduleList button").forEach(el => el.setAttribute("aria-pressed", String(el === button)));
+            updateSelection(state.schedules.get(button.dataset.scheduleId), button.dataset.time);
         });
 
         $$(".segmented button").forEach((button) => {
@@ -1628,8 +1612,6 @@
         try {
             await loadVisitors();
             state.patientName = state.visitors.find(v => v.relation === "SELF")?.name || "患者";
-            $("#accountAvatar").textContent = state.patientName.slice(0, 1);
-            $("#accountName").textContent = state.patientName;
             await Promise.all([
                 loadDepartments().catch(handleError),
                 loadAppointments().catch(handleError),
