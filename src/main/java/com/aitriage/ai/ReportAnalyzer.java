@@ -33,6 +33,17 @@ public class ReportAnalyzer {
         return null;
     }
 
+    // 只核对明确的单侧数值上限。保留原始报告，不根据参考值自行更改医院标记。
+    public boolean needsReview(ReportItem item) {
+        if (item.abnormal() || item.referenceRange() == null || item.value() == null) return false;
+        String range = item.referenceRange().trim();
+        if (!range.startsWith("<")) return false;
+        String limit = range.substring(1).trim();
+        String value = item.value().trim();
+        return NUMBER.matcher(limit).matches() && NUMBER.matcher(value).matches()
+                && new java.math.BigDecimal(value).compareTo(new java.math.BigDecimal(limit)) >= 0;
+    }
+
     public boolean isCritical(ReportItem item) {
         ReportIndicatorMapping.Indicator indicator = indicatorFor(item.name());
         if (indicator == null) {

@@ -29,7 +29,7 @@ public class IdentityService {
 
     public boolean exists(Role role, Long userId) {
         return switch (role) {
-            case PATIENT -> patientRepository.existsById(userId);
+            case PATIENT -> patientRepository.findById(userId).filter(p -> "ACTIVE".equals(p.getStatus())).isPresent();
             case DOCTOR -> doctorRepository.existsById(userId);
             case NURSE -> userId == NURSE_ID;
             case MANAGER -> userId == MANAGER_ID;

@@ -7,7 +7,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>3.2.5</version>
+        <version>3.5.13</version>
         <relativePath/>
     </parent>
 
@@ -15,7 +15,7 @@
     <artifactId>ai-triage</artifactId>
     <version>1.0.0</version>
     <name>ai-triage</name>
-    <description>基于AI智能问诊与导诊的智慧医疗预约系统 - 第一版实现</description>
+    <description>基于AI智能问诊与导诊的智慧医疗预约系统 - 教学演示</description>
 
     <properties>
         <java.version>17</java.version>

@@ -552,3 +552,33 @@ html.elder .tabbar button { min-height: 48px; }
     scroll-behavior: auto !important;
   }
 }
+
+.signin {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: 20px;
+  background: radial-gradient(ellipse at top, var(--brand-100), transparent 62%), var(--canvas);
+}
+.signin-card {
+  width: min(100%, 420px);
+  min-width: 0;
+  padding: clamp(22px, 5vw, 36px);
+  box-shadow: 0 16px 55px #1536300d;
+}
+.signin-brand {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-weight: 700;
+  color: var(--brand-600);
+  margin-bottom: 26px;
+}
+.signin h1 { font-size: 1.55rem; margin-bottom: 4px; }
+.signin form { display: grid; gap: 18px; margin: 26px 0 10px; }
+.signin summary { cursor: pointer; padding: 14px 0; }
+.signin details { margin-top: 14px; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+#loginError { color: var(--danger-600); }
+.note, .appt, .reading, .kv, .message { overflow-wrap: anywhere; }
+dialog .toast { position: sticky; bottom: 0; left: auto; transform: none; width: 100%; }
+dialog .toast:not(.show) { display: none; }

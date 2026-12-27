@@ -9,7 +9,7 @@
     <link rel="stylesheet" href="/app.css">
     <link rel="stylesheet" href="/staff.css">
 </head>
-<body class="staff">
+<body hidden class="staff">
 <div class="console">
     <aside class="side">
         <div class="side__brand">
@@ -43,8 +43,7 @@
         </nav>
 
         <div class="side__foot">
-            演示账号：医师取医师列表 ID，分诊台 201，门诊管理 301，系统管理员 401。
-            <br><a href="/">返回患者端</a>
+            仅供教学演示，请使用模拟数据。            <br><a href="/">返回患者端</a>
         </div>
     </aside>
 
@@ -52,14 +51,8 @@
         <header class="topbar">
             <h1 id="pageTitle">排班与号源</h1>
             <div class="topbar__tools">
-                <label for="roleSelect">演示角色</label>
-                <select id="roleSelect" class="select">
-                    <option value="DOCTOR">医师</option>
-                    <option value="NURSE">门诊护士/分诊台</option>
-                    <option value="MANAGER">门诊管理人员</option>
-                    <option value="ADMIN">系统管理员</option>
-                </select>
-                <select id="doctorSelect" class="select" aria-label="选择医师"></select>
+                <strong class="small" id="accountName"></strong>
+                <button type="button" class="btn btn-ghost btn-sm" id="logout">退出</button>
             </div>
         </header>
 
@@ -79,6 +72,7 @@
                         </div>
                         <button type="button" class="btn btn-ghost btn-sm" id="loadSchedulesBtn">查询号源</button>
                     </div>
+                    <div id="scheduleFeedback" role="status"></div>
                     <div id="staffScheduleList" class="list"></div>
                 </div>
             </section>
@@ -93,6 +87,23 @@
                         </button>
                     </div>
                     <p class="small muted" style="margin-bottom: var(--sp-3);">医师仅可见本人接诊患者的预约与导诊记录；分诊台与门诊管理可见本院预约状态，不可见报告内容。</p>
+                    <div class="filters">
+                        <div class="field">
+                            <label for="patientSearch" class="label">查找预约</label>
+                            <input type="search" id="patientSearch" class="input" placeholder="姓名、科室或单号">
+                        </div>
+                        <div class="field">
+                            <label for="patientStatus" class="label">预约状态</label>
+                            <select class="select" id="patientStatus">
+                                <option value="">全部状态</option>
+                                <option value="BOOKED">已预约</option>
+                                <option value="CHECKED_IN">已签到</option>
+                                <option value="CANCELLED">已取消</option>
+                                <option value="MISSED">爽约</option>
+                            </select>
+                        </div>
+                        <span class="small muted" id="patientCount" role="status"></span>
+                    </div>
                     <div id="staffAppointmentList" class="list"></div>
                 </div>
             </section>
@@ -163,6 +174,19 @@
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
+<dialog id="quotaDialog" aria-labelledby="quotaTitle">
+    <div class="dialog-head"><h2 id="quotaTitle">调整号源</h2></div>
+    <form id="quotaForm" class="dialog-body">
+        <p id="quotaSummary" class="small muted"></p>
+        <label class="label" for="quotaInput">号源总量（含已预约）</label>
+        <input class="input" type="number" id="quotaInput" required step="1" min="0" max="10000">
+        <div class="dialog-actions">
+            <button type="button" class="btn btn-ghost" data-close-dialog="quotaDialog">取消</button>
+            <button class="btn" type="submit">保存调整</button>
+        </div>
+    </form>
+</dialog>
+
 <dialog id="adviceDialog" aria-labelledby="adviceTitle">
     <div class="dialog-head">
         <h2 id="adviceTitle">填写复诊建议</h2>
@@ -171,11 +195,11 @@
         <p class="small muted" id="advicePatient"></p>
         <div class="field" style="margin-top: var(--sp-3);">
             <label class="label" for="adviceText">复诊建议</label>
-            <textarea id="adviceText" class="textarea" placeholder="例如：建议两周后复查，如症状加重请及时就诊。"></textarea>
+            <textarea id="adviceText" maxlength="1000" class="textarea" placeholder="例如：建议两周后复查，如症状加重请及时就诊。"></textarea>
         </div>
         <div class="field" style="margin-top: var(--sp-3);">
             <label class="label" for="adviceHint">建议复诊时间</label>
-            <input id="adviceHint" class="input" placeholder="例如：两周内">
+            <input id="adviceHint" maxlength="100" class="input" placeholder="例如：两周内">
         </div>
         <div class="dialog-actions">
             <button type="button" class="btn btn-ghost" data-close-dialog="adviceDialog">取消</button>
@@ -184,6 +208,7 @@
     </div>
 </dialog>
 
+<script src="/session.js"></script>
 <script src="/staff.js"></script>
 </body>
 </html>

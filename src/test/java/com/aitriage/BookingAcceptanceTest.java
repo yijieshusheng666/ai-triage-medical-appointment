@@ -92,7 +92,7 @@ class BookingAcceptanceTest extends BaseIntegrationTest {
                 .filter(item -> item.getDate().equals(LocalDate.now(clock)))
                 .filter(item -> item.getPeriod() == Period.PM)
                 .filter(item -> item.getStatus() == ScheduleStatus.OPEN)
-                .filter(item -> item.getBooked() < item.getQuota())
+                .filter(item -> item.getBooked() == 0)
                 .findFirst().orElseThrow();
         MvcResult booked = mockMvc.perform(as(post("/api/appointments"), 1, "PATIENT")
                         .header("Idempotency-Key", "booking-sameday-1")
@@ -133,7 +133,14 @@ class BookingAcceptanceTest extends BaseIntegrationTest {
             missed.setIdempotencyKey("MISSED-SEED-" + i);
             appointmentRepository.save(missed);
         }
-        Schedule target = openSchedule(LocalDate.now(clock).plusDays(1), Period.AM);
+        // 首次爽约已移出当前统计窗口，但第三次爽约触发的 30 天限制尚未结束。
+        clock.set(LocalDateTime.now(clock).plusDays(17));
+        Schedule target = new Schedule();
+        target.setDoctorId(1L);
+        target.setDate(LocalDate.now(clock).plusDays(1));
+        target.setPeriod(Period.AM);
+        target.setQuota(10);
+        target = scheduleRepository.saveAndFlush(target);
         mockMvc.perform(as(post("/api/appointments"), 1, "PATIENT")
                         .header("Idempotency-Key", "booking-after-missed")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -168,7 +175,7 @@ class BookingAcceptanceTest extends BaseIntegrationTest {
                 .filter(item -> item.getStatus() == ScheduleStatus.OPEN)
                 .filter(item -> item.getDoctorId().equals(1L))
                 .filter(item -> item.getDate().isAfter(LocalDate.now(clock)))
-                .filter(item -> item.getBooked() < item.getQuota())
+                .filter(item -> item.getBooked() == 0)
                 .findFirst().orElseThrow();
         MvcResult result = mockMvc.perform(as(post("/api/follow-ups"), 1, "PATIENT")
                         .header("Idempotency-Key", "follow-up-booking-1")
@@ -195,7 +202,7 @@ class BookingAcceptanceTest extends BaseIntegrationTest {
                 .filter(item -> item.getStatus() == ScheduleStatus.OPEN)
                 .filter(item -> item.getDate().equals(date))
                 .filter(item -> item.getPeriod() == period)
-                .filter(item -> item.getBooked() < item.getQuota())
+                .filter(item -> item.getBooked() == 0)
                 .findFirst().orElseThrow();
     }
 }

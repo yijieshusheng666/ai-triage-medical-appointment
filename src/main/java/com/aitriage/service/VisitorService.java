@@ -6,6 +6,7 @@ import com.aitriage.domain.Role;
 import com.aitriage.domain.Visitor;
 import com.aitriage.integration.RealNameVerifier;
 import com.aitriage.repository.AppointmentRepository;
+import com.aitriage.repository.PatientRepository;
 import com.aitriage.repository.VisitorRepository;
 import com.aitriage.security.Auth;
 import com.aitriage.security.AuthContext;
@@ -17,15 +18,18 @@ import java.util.List;
 @Service
 public class VisitorService {
 
+    private final PatientRepository patients;
     private final VisitorRepository visitorRepository;
     private final AppointmentRepository appointmentRepository;
     private final RealNameVerifier realNameVerifier;
     private final AuditService auditService;
 
-    public VisitorService(VisitorRepository visitorRepository,
+    public VisitorService(PatientRepository patients,
+                          VisitorRepository visitorRepository,
                           AppointmentRepository appointmentRepository,
                           RealNameVerifier realNameVerifier,
                           AuditService auditService) {
+        this.patients = patients;
         this.visitorRepository = visitorRepository;
         this.appointmentRepository = appointmentRepository;
         this.realNameVerifier = realNameVerifier;
@@ -42,11 +46,21 @@ public class VisitorService {
     @Transactional
     public VisitorView bind(BindRequest request) {
         AuthContext auth = Auth.requirePatient();
+        String relation = request.relation() == null || request.relation().isBlank()
+                ? "OTHER" : request.relation().trim().toUpperCase(java.util.Locale.ROOT);
+        if (!List.of("SELF", "SPOUSE", "PARENT", "CHILD", "OTHER").contains(relation)) {
+            throw BizException.badRequest("请选择有效的就诊人关系");
+        }
+        patients.findFirstByOrderByIdAsc();
         if (visitorRepository.countByPatientId(auth.userId()) >= 5) {
             throw BizException.badRequest("一个账号最多绑定五名就诊人");
         }
         if (!realNameVerifier.verify(request.name(), request.idCard(), request.phone())) {
             throw BizException.badRequest("实名信息校验未通过，请至线下窗口办理");
+        }
+        if ("SELF".equals(relation) && visitorRepository.findByPatientIdOrderByIdAsc(auth.userId()).stream()
+                .anyMatch(v -> "SELF".equals(v.getRelation()))) {
+            throw BizException.conflict("已绑定本人，请选择家属关系");
         }
         List<Visitor> all = visitorRepository.findAll();
         String normalizedIdCard = request.idCard().trim().toUpperCase();
@@ -63,8 +77,7 @@ public class VisitorService {
         visitor.setNameEnc(request.name().trim());
         visitor.setIdCardEnc(request.idCard().trim().toUpperCase());
         visitor.setPhoneEnc(request.phone().trim());
-        visitor.setRelation(request.relation() == null || request.relation().isBlank()
-                ? "OTHER" : request.relation().trim().toUpperCase());
+        visitor.setRelation(relation);
         visitor = visitorRepository.save(visitor);
         auditService.log(auth.auditId(), "VISITOR_BIND", "VISITOR", visitor.getId());
         return toView(visitor);

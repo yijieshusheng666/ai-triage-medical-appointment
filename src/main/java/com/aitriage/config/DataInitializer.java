@@ -66,6 +66,7 @@ public class DataInitializer implements ApplicationRunner {
     @Transactional
     public void run(ApplicationArguments args) throws Exception {
         if (patientRepository.count() > 0) {
+            replenishSchedules();
             return;
         }
         LocalDate today = LocalDate.now(clock);
@@ -73,7 +74,7 @@ public class DataInitializer implements ApplicationRunner {
         Map<String, Doctor> doctors = seedDoctors(departments);
         Map<String, Patient> patients = seedPatients();
         Map<String, Visitor> visitors = seedVisitors(patients);
-        seedSchedules(today, doctors, departments);
+        seedSchedules(today, doctors.values(), departments.values(), true);
         seedAppointments(today, doctors);
         seedReports(visitors, doctors);
     }
@@ -196,7 +197,20 @@ public class DataInitializer implements ApplicationRunner {
         return visitorRepository.save(visitor);
     }
 
-    private void seedSchedules(LocalDate today, Map<String, Doctor> doctors, Map<String, Department> departments) {
+    /** 模拟 HIS 滚动供号。只补缺失时段，已调整和停诊的排班保持原样。 */
+    @org.springframework.scheduling.annotation.Scheduled(cron = "0 0 0 * * *", zone = "Asia/Shanghai")
+    @Transactional
+    public void replenishSchedules() {
+        seedSchedules(LocalDate.now(clock), doctorRepository.findAll(), departmentRepository.findAll(), false);
+    }
+
+    private record Slot(Long doctorId, LocalDate date, Period period) {}
+
+    private void seedSchedules(LocalDate today, Iterable<Doctor> doctors, Iterable<Department> departments,
+                               boolean initial) {
+        var existing = new java.util.HashSet<Slot>();
+        scheduleRepository.findByDateBetweenOrderByDateAscPeriodAsc(today, today.plusDays(13))
+                .forEach(s -> existing.add(new Slot(s.getDoctorId(), s.getDate(), s.getPeriod())));
         List<Schedule> schedules = new ArrayList<>();
         Map<String, String> locations = Map.ofEntries(
                 Map.entry("GENMED", "门诊楼3层C区"),
@@ -220,14 +234,15 @@ public class DataInitializer implements ApplicationRunner {
                 Map.entry("FEVER", "门诊楼1层西侧")
         );
         Map<Long, String> deptCodeById = new LinkedHashMap<>();
-        departments.forEach((code, dept) -> deptCodeById.put(dept.getId(), code));
+        departments.forEach(dept -> deptCodeById.put(dept.getId(), dept.getCode()));
 
-        for (Doctor doctor : doctors.values()) {
+        for (Doctor doctor : doctors) {
             String deptCode = deptCodeById.get(doctor.getDeptId());
-            for (int offset = 0; offset <= 7; offset++) {
+            for (int offset = 0; offset <= 13; offset++) {
                 LocalDate date = today.plusDays(offset);
                 for (Period period : Period.values()) {
-                    boolean special = "张明".equals(doctor.getName()) && offset == 2 && period == Period.PM;
+                    if (existing.contains(new Slot(doctor.getId(), date, period))) continue;
+                    boolean special = "张明".equals(doctor.getName()) && date.getDayOfWeek() == java.time.DayOfWeek.MONDAY && period == Period.PM;
                     RegType regType = special ? RegType.SPECIAL
                             : "主任医师".equals(doctor.getTitle()) ? RegType.EXPERT : RegType.NORMAL;
                     Schedule schedule = new Schedule();
@@ -244,7 +259,11 @@ public class DataInitializer implements ApplicationRunner {
             }
         }
 
-        Doctor zhang = doctors.get("张明");
+        scheduleRepository.saveAll(schedules);
+        if (!initial) return;
+
+        Doctor zhang = doctorRepository.findAll().stream()
+                .filter(doctor -> "张明".equals(doctor.getName())).findFirst().orElseThrow();
         Schedule past = new Schedule();
         past.setDoctorId(zhang.getId());
         past.setDate(today.minusDays(1));
@@ -254,8 +273,7 @@ public class DataInitializer implements ApplicationRunner {
         past.setStatus(ScheduleStatus.CLOSED);
         past.setRegType(RegType.EXPERT);
         past.setLocation(locations.get("CARD"));
-        schedules.add(past);
-        scheduleRepository.saveAll(schedules);
+        scheduleRepository.save(past);
     }
 
     private void seedAppointments(LocalDate today, Map<String, Doctor> doctors) {
@@ -341,7 +359,7 @@ public class DataInitializer implements ApplicationRunner {
                         "肌钙蛋白升高，请结合临床症状及时复诊。",
                         item("肌钙蛋白I", "0.85", "ng/mL", "<0.04", true, "HIGH", "↑ 偏高"),
                         item("肌酸激酶同工酶", "35", "U/L", "0-25", true, "HIGH", "↑ 偏高"),
-                        item("利钠肽", "120", "pg/mL", "<100", false, null, null)),
+                        item("利钠肽", "120", "pg/mL", "<100", true, "HIGH", "↑ 偏高")),
                 report(zhangWei, "血常规", zhangMing, now.minusHours(4), false,
                         "血常规未见明显异常。",
                         item("白细胞计数", "6.2", "×10^9/L", "4.0-10.0", false, null, null),

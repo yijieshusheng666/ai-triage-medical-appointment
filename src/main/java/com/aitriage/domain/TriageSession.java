@@ -1,5 +1,6 @@
 package com.aitriage.domain;
 
+import com.aitriage.security.CryptoConverter;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -21,32 +22,40 @@ public class TriageSession {
     @Column(name = "visitor_id", nullable = false)
     private Long visitorId;
 
+    @Convert(converter = CryptoConverter.class)
     @Column(name = "chief_complaint", columnDefinition = "TEXT")
     private String chiefComplaint;
 
     /** JSON 数组：识别出的标准症状编码。 */
+    @Convert(converter = CryptoConverter.class)
     @Column(name = "symptoms", columnDefinition = "TEXT")
     private String symptoms;
 
-    @Column(name = "duration", length = 128)
+    @Convert(converter = CryptoConverter.class)
+    @Column(name = "duration", columnDefinition = "TEXT")
     private String duration;
 
+    @Convert(converter = CryptoConverter.class)
     @Column(name = "history", columnDefinition = "TEXT")
     private String history;
 
     @Column(name = "rounds", nullable = false)
     private Integer rounds = 0;
 
-    @Column(name = "location", length = 255)
+    @Convert(converter = CryptoConverter.class)
+    @Column(name = "location", columnDefinition = "TEXT")
     private String location;
 
-    @Column(name = "nature", length = 255)
+    @Convert(converter = CryptoConverter.class)
+    @Column(name = "nature", columnDefinition = "TEXT")
     private String nature;
 
-    @Column(name = "trigger_factor", length = 255)
+    @Convert(converter = CryptoConverter.class)
+    @Column(name = "trigger_factor", columnDefinition = "TEXT")
     private String triggerFactor;
 
-    @Column(name = "accompanying_symptoms", length = 512)
+    @Convert(converter = CryptoConverter.class)
+    @Column(name = "accompanying_symptoms", columnDefinition = "TEXT")
     private String accompanyingSymptoms;
 
     @Enumerated(EnumType.STRING)
@@ -54,6 +63,7 @@ public class TriageSession {
     private SessionStatus status = SessionStatus.TRIAGING;
 
     /** 患者补充回答的原始文本，按轮次以 JSON 数组保存，用于留档。 */
+    @Convert(converter = CryptoConverter.class)
     @Column(name = "answers", columnDefinition = "TEXT")
     private String answers;
 }

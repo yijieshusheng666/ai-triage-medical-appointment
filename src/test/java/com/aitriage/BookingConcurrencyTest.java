@@ -48,6 +48,40 @@ class BookingConcurrencyTest {
     private MutableClock clock;
 
     @Test
+    void simultaneousCheckinsHaveDistinctQueueNumbers() throws Exception {
+        clock.set(LocalDateTime.of(2026, 12, 5, 9, 0));
+        Schedule slot = scheduleRepository.findByDateOrderByPeriodAsc(LocalDate.now(clock)).get(0);
+        List<Long> appointments = new ArrayList<>();
+        AuthContextHolder.set(new AuthContext(1L, Role.PATIENT));
+        try {
+            for (Visitor visitor : visitorRepository.findByPatientIdOrderByIdAsc(1L)) {
+                appointments.add(appointmentService.book(new AppointmentService.BookCommand(
+                        visitor.getId(), slot.getId(), null, null, "queue-" + visitor.getId())).id());
+            }
+        } finally {
+            AuthContextHolder.clear();
+        }
+        var pool = Executors.newFixedThreadPool(2);
+        var start = new CyclicBarrier(2);
+        try {
+            var futures = appointments.stream().map(id -> pool.submit(() -> {
+                start.await(5, TimeUnit.SECONDS);
+                AuthContextHolder.set(new AuthContext(1L, Role.PATIENT));
+                try {
+                    return appointmentService.checkin(id, "ONLINE").queueNo();
+                } finally {
+                    AuthContextHolder.clear();
+                }
+            })).toList();
+            List<Integer> numbers = new ArrayList<>();
+            for (var future : futures) numbers.add(future.get(10, TimeUnit.SECONDS));
+            assertEquals(List.of(1, 2), numbers.stream().sorted().toList());
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
     void ac09ConcurrentBookingOnlyOneSucceeds() throws Exception {
         clock.set(LocalDateTime.of(2026, 12, 5, 9, 0));
         Visitor visitor = visitorRepository.findByPatientIdOrderByIdAsc(1L).get(0);

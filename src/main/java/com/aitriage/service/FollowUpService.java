@@ -68,6 +68,9 @@ public class FollowUpService {
         if (request.advice() == null || request.advice().isBlank()) {
             throw BizException.badRequest("请填写复诊建议");
         }
+        if (request.advice().length() > 1000 || (request.nextVisitHint() != null && request.nextVisitHint().length() > 100)) {
+            throw BizException.badRequest("复诊建议最多 1000 字，时间提示最多 100 字");
+        }
         FollowUp followUp = new FollowUp();
         followUp.setAppointmentId(appointment.getId());
         followUp.setDoctorId(auth.userId());
@@ -102,23 +105,13 @@ public class FollowUpService {
         if (!targetDoctor.getDeptId().equals(oldDoctor.getDeptId())) {
             throw BizException.badRequest("复诊预约需选择原科室号源");
         }
-        String idempotencyKey = request.idempotencyKey() == null || request.idempotencyKey().isBlank()
-                ? "FOLLOWUP:" + appointment.getId() + ":" + request.scheduleId()
-                : request.idempotencyKey();
         AppointmentService.AppointmentView booked = appointmentService.book(new AppointmentService.BookCommand(
-                appointment.getVisitorId(),
-                request.scheduleId(),
-                null,
-                null,
-                idempotencyKey
-        ));
-        Appointment newAppointment = appointmentRepository.findById(booked.id())
-                .orElseThrow(() -> BizException.notFound("复诊预约不存在"));
-        newAppointment.setSource(AppointmentSource.FOLLOW_UP);
-        newAppointment = appointmentRepository.save(newAppointment);
-        auditService.log(auth.auditId(), "FOLLOW_UP_BOOK", "APPOINTMENT", newAppointment.getId());
-        return new FollowUpResponse(toView(advice),
-                appointmentService.toView(newAppointment, true, true, null));
+                appointment.getVisitorId(), request.scheduleId(), null, null, request.idempotencyKey()
+        ), true);
+        if (booked.warning() == null) {
+            auditService.log(auth.auditId(), "FOLLOW_UP_BOOK", "APPOINTMENT", booked.id());
+        }
+        return new FollowUpResponse(toView(advice), booked);
     }
 
     private FollowUpView toView(FollowUp followUp) {

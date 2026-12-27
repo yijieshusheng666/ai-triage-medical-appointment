@@ -4,7 +4,7 @@ import java.util.regex.Pattern;
 
 public final class TextMatcher {
 
-    private static final Pattern NEGATION_BEFORE = Pattern.compile(".*(没有|否认|不伴|未出现|不是|并非).{0,3}$");
+    private static final Pattern NEGATION_BEFORE = Pattern.compile(".*(没有|否认|不伴|未出现|不是|并非)[^，。！？；,;!?但却\\s]{0,3}$");
 
     private TextMatcher() {
     }

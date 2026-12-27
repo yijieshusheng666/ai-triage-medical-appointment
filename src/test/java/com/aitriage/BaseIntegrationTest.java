@@ -36,7 +36,9 @@ public abstract class BaseIntegrationTest {
     }
 
     protected MockHttpServletRequestBuilder as(MockHttpServletRequestBuilder builder, long userId, String role) {
-        return builder.header("X-User-Id", String.valueOf(userId)).header("X-Role", role);
+        return builder.header("X-Requested-With", "triage")
+                .sessionAttr(com.aitriage.security.AuthFilter.ACCOUNT,
+                        new com.aitriage.security.AuthContext(userId, com.aitriage.domain.Role.valueOf(role)));
     }
 
     protected JsonNode data(MvcResult result) throws Exception {

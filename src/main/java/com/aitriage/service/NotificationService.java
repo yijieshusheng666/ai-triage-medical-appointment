@@ -25,7 +25,7 @@ public class NotificationService {
     }
 
     public void notifyDoctor(Long doctorId, String action, Long reportId, String message) {
-        log.info("NOTIFY doctorId={} action={} reportId={} message={}", doctorId, action, reportId, message);
+        log.info("NOTIFY doctorId={} action={} reportId={}", doctorId, action, reportId);
         auditService.log("SYSTEM", action, "DOCTOR", doctorId);
     }
 }

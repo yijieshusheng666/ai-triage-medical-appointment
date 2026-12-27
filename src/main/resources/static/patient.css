@@ -906,3 +906,18 @@ body { padding-bottom: 0; }
   .quick { grid-template-columns: repeat(2, 1fr); }
   .brand__text { display: none; }
 }
+
+#skipTriage { margin: var(--sp-2) var(--sp-4) var(--sp-4); }
+#bookingContext { margin-bottom: var(--sp-3); }
+@media (max-width: 640px) {
+  .entry { grid-template-columns: auto 1fr auto; align-items: center; column-gap: 12px; }
+  .entry__desc { grid-column: 1 / -1; grid-row: 2; }
+  .entry__cta { margin: 0; }
+  .quick button { font-size: var(--fs-sm); }
+  .btn-sm { min-height: 44px; }
+  .appbar__inner { gap: 6px; }
+  .account { gap: 6px; }
+}
+
+#homeAlert { margin-bottom: var(--sp-3); align-items: center; justify-content: space-between; flex-wrap: wrap; }
+#triageResultCard, #reportDetailCard, #reportReadingCard { scroll-margin-block: 70px 86px; }

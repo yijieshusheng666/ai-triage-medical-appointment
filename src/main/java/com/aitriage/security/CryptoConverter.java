@@ -44,9 +44,6 @@ public class CryptoConverter implements AttributeConverter<String, String> {
         if (attribute == null || attribute.isEmpty()) {
             return attribute;
         }
-        if (attribute.startsWith(PREFIX)) {
-            return attribute;
-        }
         try {
             byte[] iv = new byte[IV_BYTES];
             RANDOM.nextBytes(iv);

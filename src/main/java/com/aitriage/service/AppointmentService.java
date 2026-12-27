@@ -11,7 +11,6 @@ import com.aitriage.security.AuthContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -92,6 +91,11 @@ public class AppointmentService {
 
     @Transactional
     public AppointmentView book(BookCommand command) {
+        return book(command, false);
+    }
+
+    @Transactional
+    AppointmentView book(BookCommand command, boolean followUp) {
         AuthContext auth = Auth.require(Role.PATIENT, Role.NURSE);
         if (command.visitorId() == null || command.scheduleId() == null) {
             throw BizException.badRequest("请选择就诊人与号源");
@@ -106,20 +110,28 @@ public class AppointmentService {
             throw BizException.forbidden("无权为该就诊人预约");
         }
 
+        if (command.idempotencyKey() != null && command.idempotencyKey().length() > 128) {
+            throw BizException.badRequest("幂等键长度不能超过 128");
+        }
+        Schedule schedule = scheduleService.lock(command.scheduleId());
         if (command.idempotencyKey() != null && !command.idempotencyKey().isBlank()) {
             Appointment existing = appointmentRepository.findByIdempotencyKey(command.idempotencyKey().trim())
                     .orElse(null);
             if (existing != null) {
-                if (!existing.getVisitorId().equals(command.visitorId())) {
-                    throw BizException.conflict("幂等键已被其他就诊人使用");
+                if (!existing.getVisitorId().equals(command.visitorId())
+                        || !existing.getScheduleId().equals(command.scheduleId())
+                        || !java.util.Objects.equals(existing.getTriageSessionId(), command.triageSessionId())
+                        || followUp != (existing.getSource() == AppointmentSource.FOLLOW_UP)
+                        || existing.getStatus() == AppointmentStatus.CANCELLED) {
+                    throw BizException.conflict("该提交编号已使用，预约信息已变化，请刷新后重试");
                 }
                 return toView(existing, true, true, "该请求已处理，返回原预约");
             }
         }
 
-        Schedule schedule = scheduleService.require(command.scheduleId());
         validateBookable(schedule);
         checkNoShowRestriction(visitor.getId());
+        rejectDuplicate(schedule.getId(), visitor.getId());
 
         AppointmentSource source = auth.role() == Role.NURSE
                 ? AppointmentSource.COUNTER : AppointmentSource.ONLINE;
@@ -150,31 +162,17 @@ public class AppointmentService {
         if (reserved == 0) {
             throw BizException.conflict("该号源已约满，请选择其他号源");
         }
-        Schedule fresh = scheduleRepository.findById(schedule.getId())
-                .orElseThrow(() -> BizException.notFound("号源不存在"));
-
         Appointment appointment = new Appointment();
         appointment.setVisitorId(visitor.getId());
         appointment.setScheduleId(schedule.getId());
-        appointment.setSeqNo(fresh.getBooked());
+        appointment.setSeqNo(appointmentRepository.nextSequence(schedule.getId()));
         appointment.setStatus(AppointmentStatus.BOOKED);
-        appointment.setSource(source);
+        appointment.setSource(followUp ? AppointmentSource.FOLLOW_UP : source);
         appointment.setCreatedAt(LocalDateTime.now(clock));
         appointment.setTriageSessionId(command.triageSessionId());
         appointment.setIdempotencyKey(command.idempotencyKey() == null || command.idempotencyKey().isBlank()
                 ? null : command.idempotencyKey().trim());
-        try {
-            appointment = appointmentRepository.saveAndFlush(appointment);
-        } catch (DataIntegrityViolationException ex) {
-            if (appointment.getIdempotencyKey() != null) {
-                Appointment existing = appointmentRepository
-                        .findByIdempotencyKey(appointment.getIdempotencyKey()).orElse(null);
-                if (existing != null) {
-                    return toView(existing, true, true, "该请求已处理，返回原预约");
-                }
-            }
-            throw BizException.conflict("预约提交冲突，请刷新后重试");
-        }
+        appointment = appointmentRepository.saveAndFlush(appointment);
 
         auditService.log(auth.auditId(), "APPOINTMENT_BOOK", "APPOINTMENT", appointment.getId());
         if (source == AppointmentSource.EMERGENCY_OVERRIDE) {
@@ -188,6 +186,7 @@ public class AppointmentService {
                         ? "已记录本次急诊指征下的强制门诊预约，请同时关注急诊就医指引。" : null);
     }
 
+    @Transactional(readOnly = true)
     public List<AppointmentView> list(LocalDate date, Long deptId, Long visitorId, AppointmentStatus status) {
         AuthContext auth = Auth.require(Role.PATIENT, Role.DOCTOR, Role.NURSE, Role.MANAGER);
         List<Appointment> appointments;
@@ -216,10 +215,11 @@ public class AppointmentService {
         } else {
             appointments = appointmentRepository.findAllByOrderByCreatedAtDesc();
             includeTriage = false;
-            includeFollowUp = auth.role() == Role.NURSE;
+            includeFollowUp = false;
         }
 
-        Map<Long, Schedule> schedules = scheduleRepository.findAll().stream()
+        Map<Long, Schedule> schedules = scheduleRepository.findAllById(appointments.stream()
+                        .map(Appointment::getScheduleId).distinct().toList()).stream()
                 .collect(Collectors.toMap(Schedule::getId, Function.identity()));
         Map<Long, Doctor> doctors = doctorRepository.findAll().stream()
                 .collect(Collectors.toMap(Doctor::getId, Function.identity()));
@@ -250,7 +250,7 @@ public class AppointmentService {
     @Transactional
     public AppointmentView cancel(Long appointmentId) {
         AuthContext auth = Auth.require(Role.PATIENT, Role.NURSE, Role.MANAGER);
-        Appointment appointment = requireAppointment(appointmentId);
+        Appointment appointment = lockAppointment(appointmentId, null);
         requireOperableBy(auth, appointment);
         Schedule schedule = scheduleService.require(appointment.getScheduleId());
         validateCancelable(schedule);
@@ -268,7 +268,8 @@ public class AppointmentService {
     @Transactional
     public AppointmentView reschedule(Long appointmentId, Long newScheduleId) {
         AuthContext auth = Auth.require(Role.PATIENT, Role.NURSE, Role.MANAGER);
-        Appointment appointment = requireAppointment(appointmentId);
+        if (newScheduleId == null) throw BizException.badRequest("请选择新号源");
+        Appointment appointment = lockAppointment(appointmentId, newScheduleId);
         requireOperableBy(auth, appointment);
         if (appointment.getStatus() != AppointmentStatus.BOOKED) {
             throw BizException.conflict("当前预约状态不可改约");
@@ -280,6 +281,12 @@ public class AppointmentService {
         }
         Schedule newSchedule = scheduleService.require(newScheduleId);
         validateBookable(newSchedule);
+        rejectDuplicate(newScheduleId, appointment.getVisitorId());
+        Doctor oldDoctor = doctorRepository.findById(oldSchedule.getDoctorId()).orElseThrow();
+        Doctor newDoctor = doctorRepository.findById(newSchedule.getDoctorId()).orElseThrow();
+        if (!newDoctor.getDeptId().equals(oldDoctor.getDeptId())) {
+            throw BizException.badRequest("改约请选择原科室的号源");
+        }
         if (!hisGateway.verifySlot(newSchedule.getId())) {
             throw BizException.conflict("新号源已约满，请选择其他号源");
         }
@@ -287,10 +294,8 @@ public class AppointmentService {
         if (reserved == 0) {
             throw BizException.conflict("新号源已约满，请选择其他号源");
         }
-        Schedule fresh = scheduleRepository.findById(newSchedule.getId())
-                .orElseThrow(() -> BizException.notFound("号源不存在"));
         appointment.setScheduleId(newSchedule.getId());
-        appointment.setSeqNo(fresh.getBooked());
+        appointment.setSeqNo(appointmentRepository.nextSequence(newScheduleId));
         appointment = appointmentRepository.saveAndFlush(appointment);
         scheduleRepository.releaseSlot(oldSchedule.getId());
         auditService.log(auth.auditId(), "APPOINTMENT_RESCHEDULE", "APPOINTMENT", appointmentId);
@@ -301,7 +306,7 @@ public class AppointmentService {
     @Transactional
     public CheckinView checkin(Long appointmentId, String channel) {
         AuthContext auth = Auth.require(Role.PATIENT, Role.NURSE);
-        Appointment appointment = requireAppointment(appointmentId);
+        Appointment appointment = lockAppointment(appointmentId, null);
         requireOperableBy(auth, appointment);
         Schedule schedule = scheduleService.require(appointment.getScheduleId());
         LocalDate today = LocalDate.now(clock);
@@ -309,7 +314,7 @@ public class AppointmentService {
             throw BizException.badRequest("仅就诊当日可签到");
         }
         LocalDateTime now = LocalDateTime.now(clock);
-        if (now.isAfter(scheduleService.periodEnd(schedule.getDate(), schedule.getPeriod()))) {
+        if (scheduleService.ended(schedule)) {
             throw BizException.conflict("该就诊时段已结束，无法签到");
         }
         CheckinChannel checkinChannel = auth.role() == Role.NURSE
@@ -364,7 +369,7 @@ public class AppointmentService {
             throw BizException.conflict("该号源尚未开放");
         }
         if (schedule.getDate().equals(today)
-                && LocalDateTime.now(clock).isAfter(scheduleService.periodEnd(schedule.getDate(), schedule.getPeriod()))) {
+                && scheduleService.ended(schedule)) {
             throw BizException.conflict("该就诊时段已结束");
         }
     }
@@ -382,16 +387,13 @@ public class AppointmentService {
 
     private void checkNoShowRestriction(Long visitorId) {
         LocalDate today = LocalDate.now(clock);
-        LocalDate from = today.minusDays(noShowWindowDays);
-        long missed = appointmentRepository.countMissedBetween(visitorId, from, today);
+        // 在最后一次爽约当日回看整个统计窗口，避免较早记录移出窗口后提前解禁。
+        LocalDate latest = appointmentRepository.latestMissedDate(visitorId, today.minusDays(restrictDays), today);
+        if (latest == null) return;
+        long missed = appointmentRepository.countMissedBetween(visitorId, latest.minusDays(noShowWindowDays - 1L), latest);
         if (missed >= noShowThreshold) {
-            LocalDate latest = appointmentRepository.latestMissedDate(visitorId, from, today);
-            if (latest != null) {
-                LocalDate until = latest.plusDays(restrictDays);
-                if (!today.isAfter(until)) {
-                    throw BizException.forbidden("该就诊人三十天内爽约三次，预约限制至 " + until);
-                }
-            }
+            throw BizException.forbidden("该就诊人" + noShowWindowDays + "天内爽约" + noShowThreshold
+                    + "次，预约限制至 " + latest.plusDays(restrictDays));
         }
     }
 
@@ -405,9 +407,26 @@ public class AppointmentService {
         }
     }
 
-    private Appointment requireAppointment(Long id) {
-        return appointmentRepository.findById(id)
+    private void rejectDuplicate(Long scheduleId, Long visitorId) {
+        if (appointmentRepository.existsByScheduleIdAndVisitorIdAndStatusIn(scheduleId, visitorId,
+                List.of(AppointmentStatus.BOOKED, AppointmentStatus.CHECKED_IN))) {
+            throw BizException.conflict("该就诊人已预约此号源，请在我的预约中查看");
+        }
+    }
+
+    // 与停诊使用相同锁顺序。先按 ID 排序锁定涉及的排班，再锁定并复核预约。
+    private Appointment lockAppointment(Long id, Long target) {
+        Long original = appointmentRepository.scheduleOf(id)
                 .orElseThrow(() -> BizException.notFound("预约不存在"));
+        if (target != null && target < original) scheduleService.lock(target);
+        scheduleService.lock(original);
+        if (target != null && target > original) scheduleService.lock(target);
+        Appointment appointment = appointmentRepository.findLockedById(id)
+                .orElseThrow(() -> BizException.notFound("预约不存在"));
+        if (!original.equals(appointment.getScheduleId())) {
+            throw BizException.conflict("该预约已改约，请刷新后重试");
+        }
+        return appointment;
     }
 
     public AppointmentView toView(Appointment appointment, boolean includeTriage, boolean includeFollowUp,
@@ -417,6 +436,9 @@ public class AppointmentService {
         Department dept = doctor == null ? null : departmentRepository.findById(doctor.getDeptId()).orElse(null);
         Visitor visitor = visitorRepository.findById(appointment.getVisitorId()).orElse(null);
 
+        boolean clinical = Auth.hasRole(Role.PATIENT, Role.DOCTOR);
+        includeTriage &= clinical;
+        includeFollowUp &= clinical;
         TriageSummary triageSummary = null;
         if (includeTriage && appointment.getTriageSessionId() != null) {
             TriageSession session = triageSessionRepository.findById(appointment.getTriageSessionId()).orElse(null);
@@ -469,6 +491,13 @@ public class AppointmentService {
                 appointment.getCreatedAt(),
                 triageSummary,
                 followUpSummary,
+                appointment.getStatus() == AppointmentStatus.CHECKED_IN
+                        ? checkinRepository.findByAppointmentId(appointment.getId()).map(Checkin::getQueueNo).orElse(null) : null,
+                schedule != null && appointment.getStatus() == AppointmentStatus.BOOKED
+                        && LocalDateTime.now(clock).isBefore(scheduleService.periodStart(schedule.getDate(), schedule.getPeriod())),
+                schedule != null && appointment.getStatus() == AppointmentStatus.BOOKED
+                        && schedule.getDate().equals(LocalDate.now(clock)) && !scheduleService.ended(schedule),
+                appointment.isSuspended(),
                 warning
         );
     }
@@ -507,6 +536,10 @@ public class AppointmentService {
             LocalDateTime createdAt,
             TriageSummary triage,
             FollowUpSummary followUp,
+            Integer queueNo,
+            boolean canChange,
+            boolean canCheckin,
+            boolean suspended,
             String warning
     ) {
     }

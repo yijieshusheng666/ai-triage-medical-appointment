@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="/app.css">
     <link rel="stylesheet" href="/patient.css">
 </head>
-<body>
+<body hidden>
 <header class="appbar">
     <div class="appbar__inner">
         <a class="brand" href="#home" data-go="home">
@@ -42,13 +42,8 @@
 
         <div class="account">
             <span class="avatar avatar-sm" id="accountAvatar" aria-hidden="true">患</span>
-            <label class="sr-only" for="patientSelect">切换演示患者</label>
-            <select id="patientSelect" class="select account__select" aria-describedby="patientHint">
-                <option value="1">患者1 · 张伟</option>
-                <option value="2">患者2 · 王强</option>
-                <option value="3">患者3 · 赵敏</option>
-            </select>
-            <span id="patientHint" class="sr-only">切换演示患者账号，用于验证权限与家属代约</span>
+            <span id="accountName" class="small truncate"></span>
+            <button class="btn btn-ghost btn-sm" type="button" id="logout">退出</button>
         </div>
     </div>
 </header>
@@ -61,6 +56,7 @@
             <h1 class="hero__title" id="homeTitle">今天想咨询什么？</h1>
         </div>
 
+        <div id="homeAlert" class="note note-warn" hidden role="status"></div>
         <div class="entry-cards">
             <button type="button" class="entry entry--primary" data-go="triage">
                 <span class="entry__badge" aria-hidden="true">
@@ -165,6 +161,7 @@
                 <button type="submit" class="btn" id="sendAnswer">发送</button>
             </form>
             <p class="composer__hint" id="composerHint">按 Enter 发送，Shift + Enter 换行；最多追问 5 轮。</p>
+            <button type="button" class="btn btn-ghost btn-sm" id="skipTriage" data-go="booking">直接查看科室</button>
             <p class="composer__hint" id="voiceHint" hidden>当前浏览器不支持语音识别，可继续使用文字输入。</p>
         </div>
 
@@ -390,6 +387,7 @@
         <h2 id="bookDialogTitle">确认预约</h2>
     </div>
     <div class="dialog-body">
+        <p id="bookingContext" class="small muted"></p>
         <div id="bookSummary" class="stack"></div>
         <div class="field" style="margin-top: var(--sp-3);">
             <label class="label" for="bookVisitor">就诊人</label>
@@ -433,6 +431,7 @@
     </div>
 </dialog>
 
+<script src="/session.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>

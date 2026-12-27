@@ -42,6 +42,9 @@ public class Appointment {
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
+    @Column(name = "suspended", nullable = false, columnDefinition = "boolean default false")
+    private boolean suspended;
+
     /** 关联导诊会话，用于将导诊建议随预约单传递给医师。 */
     @Column(name = "triage_session_id")
     private Long triageSessionId;

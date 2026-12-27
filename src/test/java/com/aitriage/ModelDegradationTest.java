@@ -3,7 +3,6 @@ package com.aitriage;
 import com.aitriage.repository.VisitorRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -11,12 +10,10 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
-import java.time.LocalDateTime;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -33,30 +30,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("test")
 @Import(TestClockConfig.class)
 @Transactional
-class ModelDegradationTest {
-
-    @Autowired
-    private MockMvc mockMvc;
-
-    @Autowired
-    private ObjectMapper objectMapper;
-
-    @Autowired
-    private MutableClock clock;
+class ModelDegradationTest extends BaseIntegrationTest {
 
     @Autowired
     private VisitorRepository visitorRepository;
 
-    @BeforeEach
-    void resetClock() {
-        clock.set(LocalDateTime.of(2026, 12, 5, 9, 0));
-    }
-
     @Test
     void ac20ModelUnavailableFallsBackToRules() throws Exception {
         long visitorId = visitorRepository.findByPatientIdOrderByIdAsc(1L).get(0).getId();
-        MvcResult result = mockMvc.perform(post("/api/triage/sessions")
-                        .header("X-User-Id", "1").header("X-Role", "PATIENT")
+        MvcResult result = mockMvc.perform(as(post("/api/triage/sessions"), 1, "PATIENT")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
                                 "visitorId", visitorId,
@@ -75,8 +57,7 @@ class ModelDegradationTest {
     @Test
     void modelUnavailableStillReturnsDepartmentRecommendation() throws Exception {
         long visitorId = visitorRepository.findByPatientIdOrderByIdAsc(1L).get(0).getId();
-        MvcResult result = mockMvc.perform(post("/api/triage/sessions")
-                        .header("X-User-Id", "1").header("X-Role", "PATIENT")
+        MvcResult result = mockMvc.perform(as(post("/api/triage/sessions"), 1, "PATIENT")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
                                 "visitorId", visitorId,

@@ -78,8 +78,9 @@ public class ScheduleService {
         Map<Long, Department> departments = departmentRepository.findAll().stream()
                 .collect(Collectors.toMap(Department::getId, Function.identity()));
 
+        boolean managing = Auth.hasRole(Role.MANAGER);
         List<ScheduleView> items = result.schedules().stream()
-                .filter(schedule -> schedule.getStatus() == ScheduleStatus.OPEN)
+                .filter(schedule -> managing || schedule.getStatus() == ScheduleStatus.OPEN)
                 .filter(schedule -> !schedule.getDate().isBefore(today))
                 .filter(schedule -> !schedule.getDate().isAfter(today.plusDays(window(schedule.getRegType()))))
                 .filter(schedule -> period == null || schedule.getPeriod() == period)
@@ -98,6 +99,9 @@ public class ScheduleService {
         LocalDate today = LocalDate.now(clock);
         LocalDate fromDate = from == null ? today : from;
         LocalDate toDate = to == null ? today.plusDays(13) : to;
+        if (toDate.isBefore(fromDate) || toDate.isAfter(fromDate.plusDays(365))) {
+            throw BizException.badRequest("请选择一年以内的有效排班日期范围");
+        }
         HisGateway.ScheduleQueryResult result = hisGateway.query(fromDate, toDate, auth.userId(), null);
         Map<Long, Doctor> doctors = doctorRepository.findAll().stream()
                 .collect(Collectors.toMap(Doctor::getId, Function.identity()));
@@ -114,14 +118,14 @@ public class ScheduleService {
     @Transactional
     public ScheduleUpdateResponse update(Long scheduleId, UpdateRequest request) {
         AuthContext auth = Auth.require(Role.MANAGER);
-        Schedule schedule = scheduleRepository.findById(scheduleId)
-                .orElseThrow(() -> BizException.notFound("号源不存在"));
+        Schedule schedule = lock(scheduleId);
+        if (ended(schedule)) throw BizException.conflict("已结束的号源不可调整");
         if (request.quota() == null && (request.status() == null || request.status().isBlank())) {
             throw BizException.badRequest("请提供要调整的号源数量或状态");
         }
         if (request.quota() != null) {
-            if (request.quota() < 0) {
-                throw BizException.badRequest("号源数量不能为负数");
+            if (request.quota() < 0 || request.quota() > 10000) {
+                throw BizException.badRequest("号源数量须在 0 至 10000 之间");
             }
             if (request.quota() < schedule.getBooked()) {
                 throw BizException.conflict("新号源数量不能小于已预约数量 " + schedule.getBooked());
@@ -147,6 +151,7 @@ public class ScheduleService {
                         scheduleId, AppointmentStatus.BOOKED);
                 for (Appointment appointment : booked) {
                     appointment.setStatus(AppointmentStatus.CANCELLED);
+                    appointment.setSuspended(true);
                     appointmentRepository.save(appointment);
                     notificationService.notifyAppointment(appointment.getId(), "SCHEDULE_SUSPEND_NOTIFY",
                             "您预约的" + schedule.getDate() + " " + schedule.getPeriod().getLabel()
@@ -172,7 +177,16 @@ public class ScheduleService {
         Map<Long, Department> departments = departmentRepository.findAll().stream()
                 .collect(Collectors.toMap(Department::getId, Function.identity()));
         return new ScheduleUpdateResponse(toView(schedule, doctors, departments), affected, alternatives,
-                suspended ? "停诊处理完成，已通知 " + affected.size() + " 名已约患者；退号不计爽约。" : "号源已更新");
+                suspended ? "停诊处理完成，已生成通知记录，涉及 " + affected.size() + " 名已约患者；退号不计爽约。" : "号源已更新");
+    }
+
+    public Schedule lock(Long id) {
+        return scheduleRepository.findLockedById(id)
+                .orElseThrow(() -> BizException.notFound("号源不存在"));
+    }
+
+    public boolean ended(Schedule schedule) {
+        return !LocalDateTime.now(clock).isBefore(periodEnd(schedule.getDate(), schedule.getPeriod()));
     }
 
     public Schedule require(Long scheduleId) {
@@ -201,7 +215,7 @@ public class ScheduleService {
         Department dept = doctor == null ? null : departments.get(doctor.getDeptId());
         LocalDate today = LocalDate.now(clock);
         boolean bookable = schedule.getStatus() == ScheduleStatus.OPEN
-                && !schedule.getDate().isBefore(today)
+                && !ended(schedule)
                 && !schedule.getDate().isAfter(today.plusDays(window(schedule.getRegType())))
                 && schedule.getBooked() < schedule.getQuota();
         return new ScheduleView(
@@ -220,7 +234,7 @@ public class ScheduleService {
                 schedule.getRegType().getLabel(),
                 schedule.getStatus(),
                 schedule.getLocation(),
-                bookable
+                bookable, ended(schedule)
         );
     }
 
@@ -254,7 +268,7 @@ public class ScheduleService {
         Map<Long, Department> departments = departmentRepository.findAll().stream()
                 .collect(Collectors.toMap(Department::getId, Function.identity()));
         return scheduleRepository.findByDateBetweenOrderByDateAscPeriodAsc(suspended.getDate(), to).stream()
-                .filter(schedule -> !schedule.getId().equals(suspended.getId()))
+                .filter(schedule -> !schedule.getId().equals(suspended.getId()) && !ended(schedule))
                 .filter(schedule -> schedule.getStatus() == ScheduleStatus.OPEN)
                 .filter(schedule -> schedule.getBooked() < schedule.getQuota())
                 .filter(schedule -> {
@@ -277,7 +291,7 @@ public class ScheduleService {
     public record ScheduleView(Long id, Long doctorId, String doctorName, Long deptId, String deptName,
                                LocalDate date, Period period, String periodLabel, Integer quota, Integer booked,
                                Integer remaining, RegType regType, String regTypeLabel,
-                               ScheduleStatus status, String location, boolean bookable) {
+                               ScheduleStatus status, String location, boolean bookable, boolean ended) {
     }
 
     public record UpdateRequest(String status, Integer quota) {

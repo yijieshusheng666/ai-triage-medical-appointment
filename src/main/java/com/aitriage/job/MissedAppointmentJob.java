@@ -24,7 +24,7 @@ public class MissedAppointmentJob {
         this.clock = clock;
     }
 
-    @Scheduled(cron = "0 10 0 * * *")
+    @Scheduled(zone = "Asia/Shanghai", cron = "0 10 0 * * *")
     public void markMissed() {
         int count = appointmentService.markMissedBefore(LocalDate.now(clock));
         if (count > 0) {

@@ -46,8 +46,8 @@ public class StatsService {
         LocalDate today = LocalDate.now(clock);
         LocalDate start = from == null ? today.minusDays(29) : from;
         LocalDate end = to == null ? today : to;
-        if (start.isAfter(end)) {
-            throw BizException.badRequest("统计开始日期不能晚于结束日期");
+        if (start.isAfter(end) || end.isAfter(start.plusDays(365))) {
+            throw BizException.badRequest("请选择一年以内的有效统计日期范围");
         }
         List<Schedule> schedules = scheduleRepository.findByDateBetweenOrderByDateAscPeriodAsc(start, end);
         if (auth.role() == Role.DOCTOR) {
@@ -128,7 +128,7 @@ public class StatsService {
                 cancelled,
                 missed,
                 rate(totalBooked, totalQuota),
-                rate(missed, totalAppointments),
+                rate(missed, missed + checkedIn),
                 toList(byDept),
                 toList(byPeriod),
                 toList(byDoctor)
@@ -180,7 +180,7 @@ public class StatsService {
 
         private DimensionStat toStat(String key) {
             double usage = quota <= 0 ? 0.0 : Math.round(booked * 10000.0 / quota) / 10000.0;
-            double noShow = appointments <= 0 ? 0.0 : Math.round(missed * 10000.0 / appointments) / 10000.0;
+            double noShow = checkedIn + missed == 0 ? 0.0 : Math.round(missed * 10000.0 / (checkedIn + missed)) / 10000.0;
             return new DimensionStat(key, label, quota, booked, appointments, checkedIn, cancelled, missed,
                     usage, noShow);
         }

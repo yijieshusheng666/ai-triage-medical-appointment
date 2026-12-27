@@ -35,7 +35,7 @@ public class AppointmentReminderJob {
     /**
      * 每日 08:00 执行：对明日就诊与当日就诊的已预约患者各提醒一次。
      */
-    @Scheduled(cron = "0 0 8 * * *")
+    @Scheduled(zone = "Asia/Shanghai", cron = "0 0 8 * * *")
     public void remind() {
         LocalDate today = LocalDate.now(clock);
         remindFor(today, "当天就诊提醒");

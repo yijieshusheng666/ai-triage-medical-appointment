@@ -1,5 +1,6 @@
 package com.aitriage.domain;
 
+import com.aitriage.security.CryptoConverter;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -32,6 +33,7 @@ public class TriageResult {
     @Column(name = "urgency", length = 32, nullable = false)
     private Urgency urgency;
 
+    @Convert(converter = CryptoConverter.class)
     @Column(name = "reason", columnDefinition = "TEXT")
     private String reason;
 

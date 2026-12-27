@@ -1,7 +1,6 @@
 package com.aitriage.security;
 
 import com.aitriage.common.ApiResponse;
-import com.aitriage.domain.Role;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -14,15 +13,9 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
-/**
- * 演示环境身份鉴权：通过 X-User-Id + X-Role 头识别角色。
- * 文档未定义登录/注册接口，故不在本版新增登录接口；生产环境应对接院内统一认证。
- */
 @Component
 public class AuthFilter extends OncePerRequestFilter {
-
-    public static final String HEADER_USER_ID = "X-User-Id";
-    public static final String HEADER_ROLE = "X-Role";
+    public static final String ACCOUNT = AuthContext.class.getName();
 
     private final IdentityService identityService;
     private final ObjectMapper objectMapper;
@@ -35,50 +28,36 @@ public class AuthFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
+        response.setHeader("Cache-Control", "no-store");
+        response.setHeader("X-Content-Type-Options", "nosniff");
+        response.setHeader("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; "
+                + "img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
         try {
-            String userIdHeader = request.getHeader(HEADER_USER_ID);
-            String roleHeader = request.getHeader(HEADER_ROLE);
-            if (userIdHeader == null || userIdHeader.isBlank()) {
-                if (roleHeader != null && !roleHeader.isBlank()) {
-                    unauthorized(response, "缺少 X-User-Id");
+            if (!"GET".equals(request.getMethod()) && !"HEAD".equals(request.getMethod())
+                    && !"triage".equals(request.getHeader("X-Requested-With"))) {
+                reject(response, 403, "请从系统页面提交请求");
+                return;
+            }
+            var session = request.getSession(false);
+            if (session != null && session.getAttribute(ACCOUNT) instanceof AuthContext account) {
+                String expected = request.getHeader("X-Account");
+                if ((expected != null && !expected.equals(account.auditId()))
+                        || !identityService.exists(account.role(), account.userId())) {
+                    reject(response, 401, "登录身份已变更，请刷新页面");
                     return;
                 }
-                chain.doFilter(request, response);
-                return;
+                AuthContextHolder.set(account);
             }
-            if (roleHeader == null || roleHeader.isBlank()) {
-                unauthorized(response, "缺少 X-Role");
-                return;
-            }
-            long userId;
-            try {
-                userId = Long.parseLong(userIdHeader.trim());
-            } catch (NumberFormatException ex) {
-                unauthorized(response, "X-User-Id 格式不正确");
-                return;
-            }
-            Role role;
-            try {
-                role = Role.valueOf(roleHeader.trim().toUpperCase());
-            } catch (IllegalArgumentException ex) {
-                unauthorized(response, "X-Role 不合法");
-                return;
-            }
-            if (!identityService.exists(role, userId)) {
-                unauthorized(response, "账号不存在或角色不匹配");
-                return;
-            }
-            AuthContextHolder.set(new AuthContext(userId, role));
             chain.doFilter(request, response);
         } finally {
             AuthContextHolder.clear();
         }
     }
 
-    private void unauthorized(HttpServletResponse response, String message) throws IOException {
-        response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+    private void reject(HttpServletResponse response, int status, String message) throws IOException {
+        response.setStatus(status);
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-        response.getWriter().write(objectMapper.writeValueAsString(ApiResponse.error(401, message)));
+        response.getWriter().write(objectMapper.writeValueAsString(ApiResponse.error(status, message)));
     }
 }

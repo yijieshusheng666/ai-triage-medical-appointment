@@ -86,7 +86,7 @@ public class HisGateway {
             circuitBreaker.recordSuccess();
         } catch (RuntimeException ex) {
             circuitBreaker.recordFailure();
-            log.warn("HIS 回写失败 appointmentId={}: {}，稍后由对账任务补偿", appointmentId, ex.getMessage());
+            log.warn("HIS 回写失败 appointmentId={}: {}，需人工核对回写状态", appointmentId, ex.getMessage());
         }
     }
 

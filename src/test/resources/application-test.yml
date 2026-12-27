@@ -17,7 +17,8 @@ aitriage:
     scan-interval-ms: 600000
 
 security:
-  encryption-key: JEsviVwuwUsjho1NXe+ku8r4ePkWf9hh1rOKL4a6U/E=
+  accounts-file: target/test-keys/accounts.properties
+  encryption-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
 
 logging:
   level:

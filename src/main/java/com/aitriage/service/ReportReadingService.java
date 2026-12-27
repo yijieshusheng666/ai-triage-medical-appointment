@@ -68,6 +68,7 @@ public class ReportReadingService {
         }
         Visitor visitor = visitorRepository.findById(report.getVisitorId()).orElse(null);
         List<ReportItem> items = parseItems(report.getItems());
+        if (items.isEmpty() || items.stream().anyMatch(analyzer::needsReview)) return null;
         String sanitizedConclusion = sanitize(report.getConclusion(), visitor);
 
         ReportReadingTextGenerator.GeneratedReading generated;
@@ -165,10 +166,10 @@ public class ReportReadingService {
             return List.of();
         }
         try {
-            return objectMapper.readValue(json, new TypeReference<List<ReportItem>>() {
-            });
+            List<ReportItem> items = objectMapper.readValue(json, new TypeReference<>() {});
+            return items == null || items.stream().anyMatch(java.util.Objects::isNull) ? List.of() : items;
         } catch (Exception ex) {
-            log.warn("报告项目解析失败: {}", ex.getMessage());
+            log.warn("报告项目解析失败，跳过解读");
             return List.of();
         }
     }

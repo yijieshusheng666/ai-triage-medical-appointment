@@ -1,5 +1,6 @@
 package com.aitriage.domain;
 
+import com.aitriage.security.CryptoConverter;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -23,9 +24,11 @@ public class ReportReading {
     @Column(name = "report_id", nullable = false, unique = true)
     private Long reportId;
 
+    @Convert(converter = CryptoConverter.class)
     @Column(name = "summary", columnDefinition = "TEXT")
     private String summary;
 
+    @Convert(converter = CryptoConverter.class)
     @Column(name = "abnormal_notes", columnDefinition = "TEXT")
     private String abnormalNotes;
 

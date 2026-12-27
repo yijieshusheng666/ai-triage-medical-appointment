@@ -59,7 +59,7 @@ public class ReportService {
                         report.getAbnormalFlag(),
                         report.getPublishedAt(),
                         doctorName(report.getDoctorId()),
-                        readingRepository.existsByReportId(report.getId())
+                        readingAvailable(report)
                 ))
                 .toList();
     }
@@ -82,7 +82,7 @@ public class ReportService {
                 analyzer.criticalAlert(items),
                 report.getPublishedAt(),
                 doctorName(report.getDoctorId()),
-                readingRepository.existsByReportId(report.getId())
+                canRead(report, items)
         );
     }
 
@@ -96,7 +96,11 @@ public class ReportService {
         List<ReportItem> items = readingService.readItems(report.getItems());
         String criticalAlert = analyzer.criticalAlert(items);
         ReportReading reading = readingRepository.findByReportId(reportId).orElse(null);
-        if (reading == null) {
+        if (items.stream().anyMatch(analyzer::needsReview)) {
+            return new ReportReadingView(false, "结果与参考范围标记不一致，解读暂停，请联系医师核对。",
+                    null, null, null, DISCLAIMER, criticalAlert);
+        }
+        if (reading == null || items.isEmpty()) {
             return new ReportReadingView(false, "解读暂不可用",
                     null, null, null, DISCLAIMER, criticalAlert);
         }
@@ -127,7 +131,16 @@ public class ReportService {
                     : item.abnormal() ? "异常" : null;
         }
         return new ItemView(item.name(), item.value(), item.unit(), item.referenceRange(),
-                item.abnormal(), abnormalText);
+                item.abnormal(), abnormalText, analyzer.needsReview(item));
+    }
+
+    private boolean readingAvailable(Report report) {
+        return canRead(report, readingService.readItems(report.getItems()));
+    }
+
+    private boolean canRead(Report report, List<ReportItem> items) {
+        return !items.isEmpty() && items.stream().noneMatch(analyzer::needsReview)
+                && readingRepository.existsByReportId(report.getId());
     }
 
     private String doctorName(Long doctorId) {
@@ -142,7 +155,7 @@ public class ReportService {
     }
 
     public record ItemView(String name, String value, String unit, String referenceRange,
-                           boolean abnormal, String abnormalText) {
+                           boolean abnormal, String abnormalText, boolean needsReview) {
     }
 
     public record ReportDetail(Long id, String type, List<ItemView> items, String conclusion,

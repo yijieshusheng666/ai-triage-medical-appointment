@@ -2,6 +2,8 @@ package com.aitriage.repository;
 
 import com.aitriage.domain.Appointment;
 import com.aitriage.domain.AppointmentStatus;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -11,6 +13,17 @@ import java.util.List;
 import java.util.Optional;
 
 public interface AppointmentRepository extends JpaRepository<Appointment, Long> {
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    java.util.Optional<Appointment> findLockedById(Long id);
+
+
+    @Query("select a.scheduleId from Appointment a where a.id = :id")
+    Optional<Long> scheduleOf(@Param("id") Long id);
+
+    @Query("select coalesce(max(a.seqNo), 0) + 1 from Appointment a where a.scheduleId = :id")
+    int nextSequence(@Param("id") Long id);
+
+    boolean existsByScheduleIdAndVisitorIdAndStatusIn(Long scheduleId, Long visitorId, List<AppointmentStatus> statuses);
 
     Optional<Appointment> findByIdempotencyKey(String idempotencyKey);
 
@@ -52,6 +65,6 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
 
     @Query("select case when count(a) > 0 then true else false end from Appointment a, Schedule s " +
             "where a.scheduleId = s.id and s.doctorId = :doctorId and a.visitorId = :visitorId " +
-            "and a.status <> com.aitriage.domain.AppointmentStatus.CANCELLED")
+            "and a.status = com.aitriage.domain.AppointmentStatus.CHECKED_IN")
     boolean existsDoctorVisitor(@Param("doctorId") Long doctorId, @Param("visitorId") Long visitorId);
 }

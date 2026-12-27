@@ -1,5 +1,6 @@
 package com.aitriage.domain;
 
+import com.aitriage.security.CryptoConverter;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -24,9 +25,11 @@ public class FollowUp {
     @Column(name = "doctor_id", nullable = false)
     private Long doctorId;
 
+    @Convert(converter = CryptoConverter.class)
     @Column(name = "advice", columnDefinition = "TEXT")
     private String advice;
 
-    @Column(name = "next_visit_hint", length = 255)
+    @Convert(converter = CryptoConverter.class)
+    @Column(name = "next_visit_hint", columnDefinition = "TEXT")
     private String nextVisitHint;
 }

@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>登录 · 智慧医疗</title>
+    <link rel="stylesheet" href="/app.css">
+    <link rel="icon" href="data:,">
+</head>
+<body class="signin">
+<main class="card signin-card">
+    <div class="signin-brand">
+        <svg width="38" height="38" viewBox="0 0 40 40" aria-hidden="true">
+            <rect width="40" height="40" rx="12" fill="currentColor"/>
+            <path d="M20 10v20M10 20h20" stroke="white" stroke-linecap="round" stroke-width="4"/>
+        </svg>
+        智慧医疗
+    </div>
+    <h1 id="loginTitle">患者登录</h1>
+    <p class="small muted" id="loginIntro">查看导诊建议、预约和检查报告</p>
+    <form id="loginForm">
+        <div class="field">
+            <label class="label" for="account">账号</label>
+            <input id="account" class="input" name="username" autocomplete="username" required maxlength="32" value="PATIENT.1" aria-describedby="accountHint">
+            <p class="xs muted" id="accountHint">可使用 PATIENT.1、PATIENT.2 或 PATIENT.3</p>
+        </div>
+        <div class="field">
+            <label class="label" for="code">访问码</label>
+            <input id="code" class="input" name="password" type="password" required autocomplete="current-password" placeholder="请输入本机生成的访问码" maxlength="128">
+            <p class="small" id="loginError" role="alert" hidden></p>
+        </div>
+        <button class="btn btn-block" type="submit">登录</button>
+    </form>
+    <a class="btn btn-ghost btn-block" id="switchPortal" href="/login.html?staff">切换到院内端</a>
+    <details class="small muted">
+        <summary>如何获取演示账号？</summary>
+        <p>启动后打开运行目录中的 <code>keys/accounts.properties</code>，将对应账号的整行内容粘贴到访问码框，可自动填写账号。请仅使用模拟数据。</p>
+    </details>
+</main>
+<script src="/session.js"></script>
+</body>
+</html>

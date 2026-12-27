@@ -25,7 +25,6 @@
         `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ""}</svg>`;
 
     const state = {
-        patientId: 1,
         patientName: "患者",
         visitors: [],
         triageVisitorId: null,
@@ -48,6 +47,7 @@
         schedules: new Map(),
         appointments: [],
         appointmentFilter: "ALL",
+        appointmentRequest: 0,
         rescheduleAppointment: null,
         followUpAppointment: null,
         reportVisitorId: null,
@@ -98,6 +98,9 @@
 
     function toast(message, isError = false) {
         const el = $("#toast");
+        const modal = document.querySelector("dialog[open]");
+        (modal || document.body).appendChild(el);
+        if (modal) modal.addEventListener("close", () => document.body.appendChild(el), {once: true});
         el.textContent = message;
         el.classList.toggle("error", isError);
         el.classList.add("show");
@@ -105,31 +108,7 @@
         toastTimer = setTimeout(() => el.classList.remove("show"), 3600);
     }
 
-    async function api(path, options = {}) {
-        const headers = {
-            "X-User-Id": String(state.patientId),
-            "X-Role": "PATIENT",
-            ...(options.headers || {}),
-        };
-        const init = {method: options.method || "GET", headers};
-        if (options.body !== undefined) {
-            headers["Content-Type"] = "application/json; charset=UTF-8";
-            init.body = JSON.stringify(options.body);
-        }
-        const response = await fetch(path, init);
-        let payload = null;
-        try {
-            payload = await response.json();
-        } catch (ignored) {
-            // 非 JSON 响应按统一错误处理
-        }
-        if (!response.ok || !payload || payload.code !== 0) {
-            const error = new Error((payload && payload.message) || `请求失败（${response.status}）`);
-            error.status = response.status;
-            throw error;
-        }
-        return payload.data;
-    }
+    const api = portal.request;
 
     function handleError(error) {
         console.error(error);
@@ -142,10 +121,7 @@
     }
 
     function todayString(offset = 0) {
-        const date = new Date();
-        date.setDate(date.getDate() + offset);
-        const pad = (n) => String(n).padStart(2, "0");
-        return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+        return portal.date(offset);
     }
 
     function weekdayLabel(dateStr) {
@@ -203,11 +179,14 @@
             label: `${visitor.name}（${RELATION_LABEL[visitor.relation] || "家属"}）`,
         }));
         const first = state.visitors[0] ? state.visitors[0].id : null;
-        state.triageVisitorId = first;
+        state.triageVisitorId = state.triageVisitorId || first;
         state.reportVisitorId = first;
-        fillSelect($("#triageVisitor"), options, "id", (item) => item.label, first);
+        fillSelect($("#triageVisitor"), options, "id", (item) => item.label, state.triageVisitorId);
         fillSelect($("#reportVisitor"), options, "id", (item) => item.label, first);
         fillSelect($("#bookVisitor"), options, "id", (item) => item.label, first);
+        const self = $("#visitorRelation option[value=SELF]");
+        self.disabled = state.visitors.some(visitor => visitor.relation === "SELF");
+        if (self.disabled && self.selected) $("#visitorRelation").value = "OTHER";
         renderVisitors();
     }
 
@@ -277,7 +256,7 @@
             panel.hidden = panel.id !== `panel-${name}`;
         });
         window.scrollTo(0, 0);
-        if (name === "home") renderHome();
+        if (name === "home") loadAppointments().catch(handleError);
         if (name === "mine") {
             const active = $(".segmented button[aria-selected='true']");
             switchSub(active ? active.dataset.sub : "appointments");
@@ -313,16 +292,22 @@
         const greet = hour < 6 ? "凌晨好" : hour < 11 ? "早上好" : hour < 14 ? "中午好" : hour < 18 ? "下午好" : "晚上好";
         $("#homeHello").textContent = `${greet}，${state.patientName}`;
 
+        const alert = $("#homeAlert");
+        const cancelled = state.appointments.filter(item => item.suspended && item.date >= todayString());
+        alert.hidden = !cancelled.length;
+        alert.innerHTML = cancelled.length
+            ? `<span>有 ${cancelled.length} 条近期预约因停诊取消，不计爽约。</span>
+               <button class="btn btn-ghost btn-sm" data-quick="appointments">查看预约</button>` : "";
         const container = $("#homeNext");
         const upcoming = state.appointments
-            .filter((item) => item.status === "BOOKED" || item.status === "CHECKED_IN")
-            .sort((a, b) => String(a.date).localeCompare(String(b.date)));
-        const next = upcoming[0] || state.appointments[0];
+            .filter(item => item.canCheckin || item.canChange || (item.queueNo && item.date === todayString()))
+            .sort((a, b) => (a.date + a.period).localeCompare(b.date + b.period));
+        const next = upcoming[0];
         if (!next) {
-            container.innerHTML = emptyState("还没有预约记录", `<button type="button" class="btn btn-soft btn-sm" data-go="booking">去挂号</button>`);
+            container.innerHTML = emptyState("暂无待就诊的预约", `<button type="button" class="btn btn-soft btn-sm" data-go="booking">去挂号</button>`);
             return;
         }
-        const canCheckin = next.status === "BOOKED" && next.date === todayString();
+        const canCheckin = next.canCheckin;
         container.innerHTML = `
             <div class="next-appt">
                 <div class="next-appt__date">
@@ -335,6 +320,7 @@
                     <div class="small muted truncate">${esc(next.visitorName)} · 序号 ${esc(next.seqNo)} · ${esc(next.location || "以院内指引为准")}</div>
                     <div class="row" style="margin-top:6px;">
                         ${statusTag(next.status)}
+                        ${next.queueNo ? `<strong>候诊号 ${esc(next.queueNo)}</strong>` : ""}
                         ${canCheckin ? `<button type="button" class="btn btn-sm" data-action="checkin" data-id="${esc(next.id)}">签到</button>` : ""}
                         <button type="button" class="btn btn-ghost btn-sm" data-quick="appointments">查看详情</button>
                     </div>
@@ -392,8 +378,7 @@
 
     function appendQuestions(questions) {
         if (!questions || !questions.length) return;
-        const html = `<strong>请补充以下信息：</strong><ul class="msg__questions">${questions
-            .map((question) => `<li>${esc(question.text)}</li>`).join("")}</ul>`;
+        const html = esc(questions[0].text);
         appendMessage(html, "ai", true);
     }
 
@@ -427,6 +412,8 @@
 
     function setComposerMode(phase) {
         state.triagePhase = phase;
+        $("#skipTriage").hidden = phase === "done";
+        $("#answerInput").maxLength = phase === "idle" ? 1000 : 500;
         const composer = $("#composer");
         const input = $("#answerInput");
         const hint = $("#composerHint");
@@ -459,12 +446,14 @@
         state.answerRounds = 0;
         state.collected = [];
         state.emergencyOverride = false;
+        state.emergencyRisk = false;
+        $("#triageLinkNotice").hidden = true;
         $("#chat").innerHTML = "";
         $("#triageResultCard").hidden = true;
         $("#triageResult").innerHTML = "";
         renderCollected();
         setComposerMode("idle");
-        appendMessage("你好，我是 AI 导诊助手。请用一句话描述主要不适，例如“这两天胸口闷，爬楼特别喘”，我会追问 1-2 个问题后给出就诊科室建议。", "ai");
+        appendMessage("你好，我是 AI 导诊助手。请用一句话描述主要不适，例如“这两天胸口闷，爬楼特别喘”，我会根据需要继续追问，最多 5 轮。", "ai");
     }
 
     async function startTriage(text) {
@@ -496,6 +485,7 @@
         } catch (error) {
             hideTyping();
             setComposerMode("idle");
+            $("#answerInput").value = text;
             handleError(error);
         }
     }
@@ -507,10 +497,6 @@
         }
         const field = state.pendingQuestions[0] ? state.pendingQuestions[0].field : null;
         appendMessage(text, "user");
-        if (field) {
-            state.collected.push({field, answer: text.length > 12 ? `${text.slice(0, 12)}…` : text});
-            renderCollected();
-        }
         setComposerMode("chatting");
         showTyping();
         try {
@@ -519,6 +505,10 @@
                 body: {field, answer: text},
             });
             hideTyping();
+            if (field) {
+                state.collected.push({field, answer: text.length > 12 ? `${text.slice(0, 12)}…` : text});
+                renderCollected();
+            }
             state.answerRounds += 1;
             state.pendingQuestions = data.questions || [];
             if (data.notice) appendMessage(data.notice, "ai");
@@ -531,6 +521,7 @@
         } catch (error) {
             hideTyping();
             setComposerMode("chatting");
+            $("#answerInput").value = text;
             handleError(error);
         }
     }
@@ -541,15 +532,28 @@
             toast(state.triagePhase === "idle" ? "请先描述主要不适" : "请输入回答", true);
             return;
         }
-        if (state.triagePhase === "idle") {
-            startTriage(value).catch(handleError);
-        } else if (state.triagePhase === "chatting") {
-            sendAnswer(value).catch(handleError);
+        if (state.sending || state.triagePhase === "done") return;
+        if (value.length > $("#answerInput").maxLength) {
+            toast("输入内容过长，请精简后再发送", true);
+            return;
         }
+        state.sending = true;
+        const controls = [$("#sendAnswer"), $("#restartTriage"), $("#triageVisitor"), $("#answerInput")];
+        controls.forEach(control => control.disabled = true);
+        $("#skipTriage").disabled = true;
+        const task = state.triagePhase === "idle" ? startTriage(value) : sendAnswer(value);
+        task.catch(handleError).finally(() => {
+            state.sending = false;
+            $("#skipTriage").disabled = false;
+            controls.forEach(control => control.disabled = false);
+            if (state.triagePhase === "chatting") $("#answerInput").focus({preventScroll: true});
+        });
     }
 
     function finishTriage(result) {
         state.triageSessionId = result.sessionId;
+        state.emergencyRisk = !!result.emergency;
+        if (!state.emergencyRisk) linkTriageToBooking(result);
         state.pendingQuestions = [];
         setComposerMode("done");
         appendMessage("已根据你的描述生成导诊建议，请查看下方结果。", "ai");
@@ -592,19 +596,21 @@
         `;
 
         if (result.emergency) {
-            html += `
+            html = `
                 <div class="emergency-card" style="margin-top: var(--sp-4);">
                     <h3>急救指引</h3>
                     <p>系统识别到急诊指征，<strong>请立即前往急诊或拨打急救电话</strong>。</p>
                     <a class="call-btn" href="tel:${esc(result.emergency.callNumber)}">${icon("phone")}拨打 ${esc(result.emergency.callNumber)}</a>
                     <dl class="kv">
-                        <div><dt>就近急诊</dt><dd>${esc(result.emergency.address)}</dd></div>
-                        <div><dt>到院路线</dt><dd>${esc(result.emergency.route)}</dd></div>
+                        ${ruleHtml}
+                        <div><dt>示例地址</dt><dd>${esc(result.emergency.address)}</dd></div>
+                        <div><dt>示例路线</dt><dd>${esc(result.emergency.route)}</dd></div>
                     </dl>
                     <div>
                         <div class="label">来院途中注意事项</div>
                         <ul class="precaution-list">${(result.emergency.precautions || []).map((item) => `<li>${esc(item)}</li>`).join("")}</ul>
                     </div>
+                    <p class="small">以上地址和路线仅供演示，请勿据此导航。</p>
                     <button type="button" class="btn btn-ghost" id="overrideEmergencyBooking">我仍要预约门诊</button>
                 </div>
             `;
@@ -641,7 +647,12 @@
     async function loadTriageDoctors(deptId) {
         const container = $("#triageDoctorList");
         if (!container) return;
-        const doctors = await api(`/api/doctors?deptId=${encodeURIComponent(deptId)}`);
+        const [staff, schedules] = await Promise.all([
+            api(`/api/doctors?deptId=${encodeURIComponent(deptId)}`),
+            api(`/api/schedules?deptId=${encodeURIComponent(deptId)}`),
+        ]);
+        const available = new Set(schedules.items.filter(slotAvailable).map(item => item.doctorId));
+        const doctors = staff.filter(doctor => available.has(doctor.id));
         if (!doctors.length) {
             container.innerHTML = emptyState("该科室暂无可预约医生");
             return;
@@ -727,6 +738,8 @@
     async function selectDept(deptId, deptName) {
         state.selectedDeptId = Number(deptId);
         state.selectedDeptName = deptName;
+        $("#doctorCard").classList.remove("is-compact");
+        $("#doctorPicked").hidden = true;
         state.selectedDoctorId = null;
         state.selectedDate = null;
         $$("#deptTree .dept-btn").forEach((button) => {
@@ -746,6 +759,7 @@
             api(`/api/doctors?deptId=${encodeURIComponent(deptId)}`),
             api(`/api/schedules?deptId=${encodeURIComponent(deptId)}`).catch(() => ({items: []})),
         ]);
+        if (state.selectedDeptId !== Number(deptId)) return;
         const availability = new Map();
         (scheduleData.items || []).forEach((item) => {
             if (!slotAvailable(item)) return;
@@ -793,11 +807,19 @@
         $("#doctorCard").classList.add("is-compact");
         $("#doctorPicked").hidden = false;
         $("#doctorPickedName").textContent = doctor ? doctor.dataset.doctorName : "";
+        $("#dateStrip").innerHTML = "";
+        $("#scheduleList").innerHTML = skeleton(2);
         await loadSchedules(state.selectedDoctorId);
     }
 
     async function loadSchedules(doctorId) {
-        const data = await api(`/api/schedules?doctorId=${encodeURIComponent(doctorId)}`);
+        const data = await api(`/api/schedules?doctorId=${encodeURIComponent(doctorId)}`).catch(error => {
+            if (state.selectedDoctorId === Number(doctorId)) {
+                $("#scheduleList").innerHTML = emptyState("号源加载失败，请更换医生或稍后重试");
+            }
+            throw error;
+        });
+        if (state.selectedDoctorId !== Number(doctorId)) return;
         const notice = $("#scheduleNotice");
         if (data.degraded) {
             notice.hidden = false;
@@ -838,11 +860,9 @@
         }).join("");
     }
 
-    /* 就诊当日需在时段开始前（上午 08:00、下午 14:00）完成，否则服务端会拒绝 */
     function slotReason(item) {
-        if (!item.bookable || item.remaining <= 0) return "full";
-        if (item.date === todayString() && new Date().getHours() >= (item.period === "AM" ? 8 : 14)) return "past";
-        return "ok";
+        if (item.ended) return "past";
+        return item.bookable && item.remaining > 0 ? "ok" : "full";
     }
 
     function slotAvailable(item) {
@@ -885,6 +905,10 @@
             toast("号源信息已刷新，请重新选择", true);
             return;
         }
+        if (state.emergencyRisk && !state.emergencyOverride) {
+            $("#emergencyDialog").showModal();
+            return;
+        }
         state.selectedSchedule = schedule;
         state.bookingKey = randomKey();
         $("#bookSummary").innerHTML = `
@@ -900,6 +924,10 @@
             </div>
         `;
         $("#bookVisitor").value = String(state.triageVisitorId || (state.visitors[0] && state.visitors[0].id) || "");
+        $("#bookVisitor").disabled = state.triagePhase === "done";
+        $("#bookingContext").textContent = state.triagePhase === "done"
+            ? "已关联本次导诊。为家属预约请先切换问诊就诊人。"
+            : "请核对就诊人和时段，时段开始后不可改约或退号。";
         $("#emergencyConfirmWrap").hidden = !state.emergencyOverride;
         $("#emergencyConfirm").checked = false;
         $("#bookDialog").showModal();
@@ -924,12 +952,13 @@
                 body: {
                     visitorId,
                     scheduleId: state.selectedSchedule.id,
-                    triageSessionId: state.triageSessionId,
+                    triageSessionId: state.triagePhase === "done" ? state.triageSessionId : null,
                     emergencyOverrideConfirmed: state.emergencyOverride && $("#emergencyConfirm").checked,
                 },
             });
             $("#bookDialog").close();
             renderCredential(data);
+            if (state.triagePhase === "done") resetTriage();
             toast("预约成功，已生成就诊凭证");
             loadSchedules(state.selectedDoctorId).catch(handleError);
             loadAppointments().catch(handleError);
@@ -992,20 +1021,22 @@
     }
 
     function downloadCalendar(appointment) {
-        const times = appointment.period === "AM" ? ["080000", "120000"] : ["140000", "173000"];
         const date = String(appointment.date).replaceAll("-", "");
+        const times = appointment.period === "AM" ? ["000000", "040000"] : ["060000", "093000"];
+        const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z");
+        const escapeText = value => String(value || "").replace(/[\\;,]/g, "\\$&").replace(/[\r\n]+/g, "\\n");
         const lines = [
             "BEGIN:VCALENDAR",
             "VERSION:2.0",
             "PRODID:-//AI-TRIAGE//Appointment//CN",
             "BEGIN:VEVENT",
             `UID:appointment-${appointment.id}@ai-triage`,
-            `DTSTAMP:${date}T${times[0]}`,
-            `DTSTART:${date}T${times[0]}`,
-            `DTEND:${date}T${times[1]}`,
-            `SUMMARY:就诊：${appointment.deptName} ${appointment.doctorName}`,
-            `LOCATION:${appointment.location || ""}`,
-            `DESCRIPTION:序号 ${appointment.seqNo}，就诊人 ${appointment.visitorName}`,
+            `DTSTAMP:${stamp}`,
+            `DTSTART:${date}T${times[0]}Z`,
+            `DTEND:${date}T${times[1]}Z`,
+            `SUMMARY:就诊 ${escapeText(appointment.deptName)} ${escapeText(appointment.doctorName)}`,
+            `LOCATION:${escapeText(appointment.location)}`,
+            `DESCRIPTION:预约序号 ${appointment.seqNo}`,
             "END:VEVENT",
             "END:VCALENDAR",
         ];
@@ -1043,10 +1074,14 @@
         `).join("");
     }
 
-    async function loadAppointments() {
+    const loadAppointments = portal.withRetry("#appointmentList", fetchAppointments);
+
+    async function fetchAppointments() {
         const container = $("#appointmentList");
         if (!state.appointments.length) container.innerHTML = skeleton(2);
+        const request = ++state.appointmentRequest;
         const appointments = await api("/api/appointments");
+        if (request !== state.appointmentRequest) return;
         state.appointments = appointments;
         renderAppointmentFilters();
         renderAppointments();
@@ -1076,10 +1111,15 @@
                     ${appointment.followUp.nextVisitHint ? `<span class="xs">（建议时间：${esc(appointment.followUp.nextVisitHint)}）</span>` : ""}</span>
                 </div>` : "";
             const actions = [];
-            if (appointment.status === "BOOKED") {
+            if (appointment.canCheckin) {
                 actions.push(`<button type="button" class="btn btn-sm" data-action="checkin" data-id="${esc(appointment.id)}">签到</button>`);
+            }
+            if (appointment.canChange) {
                 actions.push(`<button type="button" class="btn btn-ghost btn-sm" data-action="reschedule" data-id="${esc(appointment.id)}">改约</button>`);
                 actions.push(`<button type="button" class="btn btn-ghost btn-sm" data-action="cancel" data-id="${esc(appointment.id)}">退号</button>`);
+            }
+            if (appointment.suspended) {
+                actions.push(`<button type="button" class="btn btn-soft btn-sm" data-action="rebook" data-id="${appointment.id}">重新预约本科室</button>`);
             }
             if (appointment.followUp) {
                 actions.push(`<button type="button" class="btn btn-soft btn-sm" data-action="followup" data-id="${esc(appointment.id)}">复诊预约</button>`);
@@ -1093,6 +1133,8 @@
                     </div>
                     ${statusTag(appointment.status)}
                 </div>
+                ${appointment.suspended ? '<div class="note note-warn">因停诊取消，不计爽约。可重新选择同科室的号源。</div>' : ""}
+                ${appointment.queueNo ? `<strong class="tag tag-brand">候诊号 ${esc(appointment.queueNo)}</strong>` : ""}
                 ${triage}
                 ${followUp}
                 ${actions.length ? `<div class="appt__actions">${actions.join("")}</div>` : ""}
@@ -1101,7 +1143,8 @@
     }
 
     async function cancelAppointment(id) {
-        if (!window.confirm("确定要退号吗？退号后号源立即释放。")) return;
+        const item = state.appointments.find(a => String(a.id) === id);
+        if (!item || !window.confirm(`确认退掉 ${item.visitorName} 在 ${item.date} ${item.periodLabel} 的${item.deptName}预约？退号后号源立即释放。`)) return;
         await api(`/api/appointments/${id}`, {method: "DELETE"});
         toast("退号成功");
         await loadAppointments();
@@ -1125,6 +1168,7 @@
         $("#rescheduleSchedules").innerHTML = skeleton(2);
         $("#rescheduleDialog").showModal();
         const data = await api(`/api/schedules?deptId=${encodeURIComponent(appointment.deptId)}`);
+        if (state.rescheduleAppointment !== appointment) return;
         const items = (data.items || []).filter((item) => slotAvailable(item)
             && Number(item.id) !== Number(appointment.scheduleId));
         $("#rescheduleSchedules").innerHTML = items.length
@@ -1152,6 +1196,7 @@
         $("#followUpSchedules").innerHTML = skeleton(2);
         $("#followUpDialog").showModal();
         const data = await api(`/api/schedules?deptId=${encodeURIComponent(appointment.deptId)}`);
+        if (state.followUpAppointment !== appointment) return;
         const items = (data.items || []).filter(slotAvailable);
         $("#followUpSchedules").innerHTML = items.length
             ? items.map(scheduleOptionHtml).join("")
@@ -1195,7 +1240,9 @@
         </div>`;
     }
 
-    async function loadReports() {
+    const loadReports = portal.withRetry("#reportList", fetchReports);
+
+    async function fetchReports() {
         const select = $("#reportVisitor");
         if (!select.value && state.visitors[0]) select.value = String(state.visitors[0].id);
         const visitorId = Number(select.value);
@@ -1206,10 +1253,11 @@
             return;
         }
         container.innerHTML = skeleton(2);
-        const reports = await api(`/api/reports?visitorId=${encodeURIComponent(visitorId)}`);
         $("#reportDetailCard").hidden = true;
         $("#reportReadingCard").hidden = true;
         state.selectedReportId = null;
+        const reports = await api(`/api/reports?visitorId=${encodeURIComponent(visitorId)}`);
+        if (visitorId !== state.reportVisitorId) return;
         if (!reports.length) {
             container.innerHTML = emptyState("暂无已发布报告");
             return;
@@ -1238,9 +1286,12 @@
         $("#reportReadingCard").hidden = true;
         $("#reportDetail").innerHTML = skeleton(2);
         const report = await api(`/api/reports/${reportId}`);
+        if (Number(reportId) !== state.selectedReportId) return;
         const items = report.items || [];
         const abnormalCount = items.filter((item) => item.abnormal).length;
-        const summary = abnormalCount
+        const summary = !items.length ? '<div class="note note-warn">项目数据暂不可用，请核对原始报告。</div>'
+            : items.some(item => item.needsReview) ? '<div class="note note-warn">部分结果与参考范围标记不一致，请联系医师核对。</div>'
+            : abnormalCount
             ? `<div class="abnormal-summary">${icon("alert")}<span>共 ${items.length} 项，其中 ${abnormalCount} 项超出参考范围，请以医师解读为准</span></div>`
             : `<div class="note" style="margin-bottom: var(--sp-3);">${icon("check")}<span>共 ${items.length} 项，均在参考范围内</span></div>`;
         const rows = items.map((item) => `
@@ -1253,10 +1304,11 @@
                 <td data-label="参考区间" class="muted">${esc(item.referenceRange || "—")}</td>
                 <td data-label="提示">${item.abnormal
                     ? `<span class="tag tag-danger">异常 · ${esc(item.abnormalText || "超出参考范围")}</span>`
-                    : '<span class="tag tag-ok">正常</span>'}</td>
+                    : item.needsReview ? '<span class="tag tag-warn">待核对</span>' : '<span class="tag tag-ok">正常</span>' }</td>
             </tr>
         `).join("");
         $("#reportDetail").innerHTML = `
+            ${report.criticalAlert ? `<div class="note note-danger">${esc(report.criticalAlert)}</div>` : ""}
             ${summary}
             <div class="table-wrap">
                 <table class="report-table">
@@ -1274,6 +1326,7 @@
 
     async function loadReading(reportId) {
         const reading = await api(`/api/reports/${reportId}/reading`);
+        if (Number(reportId) !== state.selectedReportId) return;
         const card = $("#reportReadingCard");
         card.hidden = false;
         if (!reading.available) {
@@ -1373,23 +1426,6 @@
             }
         });
 
-        $("#patientSelect").addEventListener("change", async (event) => {
-            state.patientId = Number(event.target.value);
-            const option = event.target.selectedOptions[0];
-            state.patientName = option ? option.textContent.split("·").pop().trim() : "患者";
-            $("#accountAvatar").textContent = state.patientName.slice(0, 1);
-            state.appointments = [];
-            resetTriage();
-            try {
-                await loadVisitors();
-                await loadAppointments();
-                switchTab("home");
-                toast("已切换演示患者");
-            } catch (error) {
-                handleError(error);
-            }
-        });
-
         $("#composer").addEventListener("submit", (event) => {
             event.preventDefault();
             submitComposer();
@@ -1418,6 +1454,11 @@
         });
 
         $("#triageVisitor").addEventListener("change", (event) => {
+            if (state.triageSessionId && !window.confirm("切换就诊人将清空当前页面的问诊内容，是否继续？")) {
+                event.target.value = String(state.triageVisitorId);
+                return;
+            }
+            resetTriage();
             state.triageVisitorId = Number(event.target.value);
             $("#bookVisitor").value = String(state.triageVisitorId);
         });
@@ -1429,7 +1470,7 @@
             $("#emergencyConfirm").checked = false;
             const notice = $("#triageLinkNotice");
             notice.hidden = false;
-            notice.innerHTML = `${icon("alert")}<span>已记录急诊指征下的二次确认。请在预约提交时再次勾选确认，系统将写入审计记录。</span>`;
+            notice.innerHTML = `${icon("alert")}<span>已选择继续预约门诊。请在预约提交时再次勾选确认，系统将写入审计记录。</span>`;
             if ($("#bookDialog").open) {
                 toast("请勾选“我已了解急诊风险”后重新提交预约");
             } else {
@@ -1511,6 +1552,16 @@
             const button = event.target.closest("[data-action]");
             if (!button) return;
             const {id, action} = button.dataset;
+            if (action === "rebook") {
+                const item = state.appointments.find(a => String(a.id) === id);
+                if (state.triageSessionId && item.visitorId !== state.triageVisitorId) {
+                    toast("请先在问诊页切换到对应就诊人", true);
+                    return;
+                }
+                state.triageVisitorId = item.visitorId;
+                $("#triageVisitor").value = String(item.visitorId);
+                jumpToBooking(item.deptId, item.deptName).catch(handleError);
+            }
             if (action === "cancel") cancelAppointment(id).catch(handleError);
             if (action === "checkin") checkinAppointment(id).catch(handleError);
             if (action === "reschedule") openReschedule(id).catch(handleError);
@@ -1519,16 +1570,29 @@
         $("#appointmentList").addEventListener("click", handleAppointmentAction);
         $("#homeNext").addEventListener("click", handleAppointmentAction);
 
-        $("#rescheduleSchedules").addEventListener("click", (event) => {
+        async function submitSelectedSlot(event, action, appointment, submit) {
             const button = event.target.closest("[data-pick-schedule]");
-            if (!button || button.disabled) return;
-            doReschedule(button.dataset.pickSchedule).catch(handleError);
+            if (!button || button.disabled || !appointment || state.submitting) return;
+            const time = button.querySelector(".slot__period").textContent;
+            const title = button.querySelector(".slot__title").textContent;
+            if (!window.confirm(`为 ${appointment.visitorName} 确认${action}？\n${title}（${time}）`)) return;
+            state.submitting = true;
+            button.disabled = true;
+            try {
+                await submit(button.dataset.pickSchedule);
+            } catch (error) {
+                handleError(error);
+            } finally {
+                state.submitting = false;
+                button.disabled = false;
+            }
+        }
+        $("#rescheduleSchedules").addEventListener("click", (event) => {
+            submitSelectedSlot(event, "改约", state.rescheduleAppointment, doReschedule);
         });
 
         $("#followUpSchedules").addEventListener("click", (event) => {
-            const button = event.target.closest("[data-pick-schedule]");
-            if (!button || button.disabled) return;
-            doFollowUp(button.dataset.pickSchedule).catch(handleError);
+            submitSelectedSlot(event, "复诊预约", state.followUpAppointment, doFollowUp);
         });
 
         $("#refreshReports").addEventListener("click", () => loadReports().catch(handleError));
@@ -1558,15 +1622,14 @@
         bindEvents();
         setupVoiceInput();
         setupElderMode();
-        const select = $("#patientSelect");
-        const option = select.selectedOptions[0];
-        state.patientName = option ? option.textContent.split("·").pop().trim() : "患者";
-        $("#accountAvatar").textContent = state.patientName.slice(0, 1);
         resetTriage();
         renderAppointmentFilters();
         $("#appointmentList").innerHTML = skeleton(2);
         try {
             await loadVisitors();
+            state.patientName = state.visitors.find(v => v.relation === "SELF")?.name || "患者";
+            $("#accountAvatar").textContent = state.patientName.slice(0, 1);
+            $("#accountName").textContent = state.patientName;
             await Promise.all([
                 loadDepartments().catch(handleError),
                 loadAppointments().catch(handleError),
@@ -1577,5 +1640,5 @@
         }
     }
 
-    document.addEventListener("DOMContentLoaded", init);
+    portal.start(init);
 })();

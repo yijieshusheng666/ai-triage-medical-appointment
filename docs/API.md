@@ -9,18 +9,21 @@
 ```
 
 - `code=0` 表示成功；非 0 时 `message` 为可读错误原因，HTTP 状态码同步表达错误类型。
-- 常见状态码：400 参数错误、401 未登录/身份头无效、403 越权、404 不存在、409 业务冲突（约满、状态不允许、急诊需二次确认、报告未发布）、503 号源实时校验不可用、500 系统异常。
+- 常见状态码：400 参数错误、401 未登录或会话失效、403 越权、404 不存在、409 业务冲突（约满、状态不允许、急诊需二次确认、报告未发布）、503 号源实时校验不可用、500 系统异常。
 
-### 1.2 演示身份头
+### 1.2 会话登录
+
+`POST /api/session` 接收 JSON。账号和访问码见运行目录 `keys/accounts.properties`。以下示例中的占位符需替换为本机值。
 
 ```http
-X-User-Id: 1
-X-Role: PATIENT
+POST /api/session
+Content-Type: application/json
+X-Requested-With: triage
+
+{"role":"PATIENT","userId":1,"code":"<本机访问码>"}
 ```
 
-角色：`PATIENT`、`DOCTOR`、`NURSE`、`MANAGER`、`ADMIN`。公开接口（科室树、医师、号源查询）可不带身份头；带身份头时必须有效。
-
-演示账号：患者 1/2/3，医师 1/3 等，分诊台 201，门诊管理 301，系统管理员 401。
+登录后保存响应中的 `TRIAGE_SESSION` Cookie。`GET /api/session` 返回当前身份，`DELETE /api/session` 退出。所有非 GET、HEAD 请求都需带 `X-Requested-With: triage`。前端追加 `X-Account: PATIENT:1` 校验当前页面与会话是否一致，防止跨标签页误操作。角色和用户编号只取自服务端会话。科室树、医师和公开号源可匿名查询。下文示例省略公共请求头。
 
 ### 1.3 幂等
 
@@ -30,7 +33,7 @@ X-Role: PATIENT
 Idempotency-Key: <客户端生成的唯一键>
 ```
 
-同一就诊人使用同一键重复提交，返回原预约；键被其他就诊人使用时返回 409。
+幂等键最长 128 个字符，复诊挂号也需要提交。重试同一有效预约返回原单。就诊人、号源、导诊会话或复诊类型不同，以及原预约已取消，均返回 409。同一就诊人不能重复占用同一号源。
 
 ## 2. 接口清单
 
@@ -66,8 +69,7 @@ Idempotency-Key: <客户端生成的唯一键>
 ```http
 POST /api/triage/sessions
 Content-Type: application/json
-X-User-Id: 1
-X-Role: PATIENT
+X-Requested-With: triage
 
 { "visitorId": 1, "chiefComplaint": "这两天胸口闷，爬楼特别喘" }
 ```
@@ -199,7 +201,7 @@ PUT /api/appointments/1/reschedule
 DELETE /api/appointments/1
 ```
 
-规则：就诊日期之前可自由改约/退号；就诊当日需在时段开始前（上午 08:00、下午 14:00）完成，超过时段拒绝。退号立即释放号源。
+规则：就诊日期之前可自由改约/退号；就诊当日需在时段开始前（上午 08:00、下午 14:00）完成，超过时段拒绝。退号立即释放号源。改约限同科室。列表返回 `canChange`、`canCheckin`、`queueNo` 和 `suspended`，分别表示可退改、可签到、候诊号和因停诊取消。
 
 ### 4.4 签到
 
@@ -260,6 +262,8 @@ GET /api/reports/1/reading
 
 解读未生成时返回 `available=false`、`message=解读暂不可用`，报告原文仍可查看。
 
+医师仅可访问已有本人签到接诊记录的就诊人报告。`needsReview=true` 提示原始数值与标记需要核对，此时保留原值并暂停自动解读。
+
 ## 6. 复诊
 
 ```http
@@ -272,7 +276,7 @@ POST /api/follow-ups
 { "appointmentId": 1, "advice": "建议两周后复查……", "nextVisitHint": "两周内" }
 ```
 
-患者/分诊台发起复诊预约：
+患者或分诊台发起复诊预约时需携带 `Idempotency-Key`。
 
 ```json
 { "appointmentId": 1, "scheduleId": 3 }
@@ -307,8 +311,7 @@ GET /api/doctor/schedules?from=2026-12-05&to=2026-12-18
 
 ```http
 PUT /api/schedules/4
-X-User-Id: 301
-X-Role: MANAGER
+X-Requested-With: triage
 
 { "status": "SUSPENDED" }
 ```
@@ -319,7 +322,7 @@ X-Role: MANAGER
 { "quota": 12 }
 ```
 
-停诊响应包含 `affected`（已约患者与通知状态）和 `alternatives`（同科室其他医师或顺延时段）。停诊导致的取消 `status=CANCELLED`，不计爽约。
+停诊响应包含 `affected`（已约患者与通知状态）和 `alternatives`（同科室其他医师或顺延时段）。调量范围为 0 到 10000，不能低于已约数。已结束时段不可改动。传 `{"status":"OPEN"}` 可恢复后续挂号，原取消记录保留。停诊导致的取消 `status=CANCELLED`，不计爽约。
 
 ### 8.3 统计
 
@@ -327,7 +330,7 @@ X-Role: MANAGER
 GET /api/stats/appointments?from=2026-11-06&to=2026-12-05
 ```
 
-返回总号源、已约、预约单数、签到/取消/爽约、使用率、爽约率，以及按科室、时段、医师三个维度的明细。医师角色仅统计本人排班。
+返回总号源、已约、预约单数、签到/取消/爽约、使用率、爽约率，以及按科室、时段、医师三个维度的明细。医师角色仅统计本人排班。爽约率按爽约数除以签到与爽约之和，分母为零时接口返回 0，页面显示“—”。
 
 ## 9. 枚举
 

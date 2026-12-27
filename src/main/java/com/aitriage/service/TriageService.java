@@ -78,6 +78,7 @@ public class TriageService {
         if (request.chiefComplaint() == null || request.chiefComplaint().isBlank()) {
             throw BizException.badRequest("请描述您的主要不适");
         }
+        if (request.chiefComplaint().length() > 1000) throw BizException.badRequest("主诉最多 1000 字");
         if (request.visitorId() == null) {
             throw BizException.badRequest("请选择就诊人");
         }
@@ -125,9 +126,13 @@ public class TriageService {
     @Transactional
     public TriageTurnResponse answer(Long sessionId, AnswerRequest request) {
         AuthContext auth = Auth.require(Role.PATIENT, Role.NURSE);
+        sessionRepository.findLockedById(sessionId).orElseThrow(() -> BizException.notFound("导诊会话不存在"));
         TriageSession session = requireSession(sessionId, auth);
         if (request.answer() == null || request.answer().isBlank()) {
             throw BizException.badRequest("回答不能为空");
+        }
+        if (request.answer().length() > 500 || (request.field() != null && request.field().length() > 32)) {
+            throw BizException.badRequest("回答最多 500 字，请检查输入");
         }
         TriageResult existing = resultRepository.findBySessionId(sessionId).orElse(null);
         if (existing != null) {
