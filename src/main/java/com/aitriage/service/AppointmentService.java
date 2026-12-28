@@ -188,7 +188,7 @@ public class AppointmentService {
         hisGateway.writeBack(appointment.getId(), "BOOKED");
         return toView(appointment, true, true,
                 source == AppointmentSource.EMERGENCY_OVERRIDE
-                        ? "已记录本次急诊指征下的强制门诊预约，请同时关注急诊就医指引。" : null);
+                        ? "本次问诊提示急诊风险，请立即前往急诊或拨打 120。" : null);
     }
 
     @Transactional(readOnly = true)

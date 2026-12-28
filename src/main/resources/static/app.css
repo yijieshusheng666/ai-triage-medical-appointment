@@ -69,7 +69,6 @@
   --shadow-card: 0 1px 2px #17262108;
   --shadow-float: 0 8px 32px rgba(15, 31, 36, 0.18);
 
-  --tabbar-h: 62px;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
@@ -488,22 +487,11 @@ dialog::backdrop { background: rgba(15, 31, 36, 0.5); }
 
 .dialog-actions .btn { flex: 1 1 140px; }
 
-/* 移动端：弹层贴底成为底部面板 */
-@media (max-width: 640px) {
-  dialog {
-    width: 100%;
-    max-width: 100%;
-    max-height: calc(100dvh - 1rem);
-    margin: auto 0 0;
-    border-radius: var(--r-xl) var(--r-xl) 0 0;
-  }
-}
-
 /* ---------- Toast ---------- */
 .toast {
   position: fixed;
   left: 50%;
-  bottom: calc(var(--tabbar-h) + 1rem);
+  bottom: 2rem;
   transform: translate(-50%, 12px);
   max-width: min(88vw, 460px);
   padding: 0.65rem 1rem;
@@ -539,7 +527,6 @@ html.elder .btn { min-height: 52px; }
 html.elder .input,
 html.elder .select,
 html.elder .textarea { min-height: 52px; }
-html.elder .tabbar button { min-height: 48px; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
@@ -579,29 +566,44 @@ button { color: inherit; }
   box-shadow: 0 2px 6px #15251c26;
 }
 .signin {
+  background: #eff5f3;
+  min-width: 960px;
   min-height: 100vh;
-  min-height: 100dvh;
   display: grid;
-  grid-template-rows: 1fr auto;
-  justify-items: center;
-  padding: 32px 5.5% 24px;
+  place-items: center;
+  padding: 40px;
+}
+.signin-layout {
+  display: grid;
+  grid-template-columns: 54fr 46fr;
+  width: min(100%, 1140px);
+  min-height: clamp(590px, 76vh, 720px);
+  background: white;
+  border-radius: 24px;
+  overflow: hidden;
+  box-shadow: 0 16px 60px #163d3612, 0 1px 4px #163d360d;
+}
+.campus {
+  padding: 48px 10%;
+  color: #124f47;
+  background: linear-gradient(to bottom, #f0fffbf5 0%, #e9fff4bf 15%, transparent 36%),
+              #dff3ef url(/campus.webp) center bottom / cover;
   text-align: center;
 }
-.signin-card { width: min(100%, 370px); align-self: center; }
-.signin h1 { font-size: 2.35rem; margin: 10px 0 2px; }
-.signin-card > p { color: var(--ink-500); font-size: 1.08rem; }
-.signin .segments { margin: clamp(24px, 6vh, 52px) 0 24px; }
+.campus h1 { display: flex; justify-content: center; align-items: center; gap: 14px; font-size: 2.25rem; letter-spacing: .04em; }
+.campus p { margin-top: 14px; font-size: 1.19rem; letter-spacing: .09em; }
+.signin-card { width: min(76%, 360px); place-self: center; }
+.signin-card h2 { font-size: 1.88rem; }
+.signin .segments { margin: 28px 0; }
 .signin [aria-current] { color: var(--ink-900); border-radius: 14px; }
 .signin form { text-align: left; }
-.signin :is(.input, .btn) { font-size: 1.09rem; height: 51px; border-radius: 10px; }
+.signin :is(.input, .btn) { font-size: 1rem; height: 48px; border-radius: 10px; }
 .signin .input { border-color: var(--line-strong); padding-inline: 16px; }
 .signin .label { color: var(--ink-500); font-weight: 400; font-size: 1rem; }
 .signin .field + .field { margin-top: 16px; }
 .signin .btn { margin-top: 24px; letter-spacing: .35em; text-indent: .35em; }
-.signin summary { list-style: none; padding: 16px; font-size: 1rem; }
-.signin summary::-webkit-details-marker { display: none; }
-.signin details p { overflow-wrap: anywhere; text-align: left; font-size: .875rem; }
-.signin footer { margin-top: 16px; color: var(--ink-500); font-size: .81rem; }
+#loginError { margin-top: 8px; color: var(--danger-600); }
+.signin footer { text-align: center; margin-top: 24px; color: var(--ink-500); font-size: .81rem; }
 
 .note, .appt, .reading, .kv, .message { overflow-wrap: anywhere; }
 dialog .toast { position: sticky; bottom: 0; left: auto; transform: none; width: 100%; }

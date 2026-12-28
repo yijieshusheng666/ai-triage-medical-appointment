@@ -8,33 +8,32 @@
     <link rel="icon" href="/logo.svg">
 </head>
 <body class="signin">
-<main class="signin-card">
-    <img src="/logo.svg" alt="" width="86" height="86">
-    <h1>清和医院</h1>
-    <p>智能导诊与预约服务</p>
-    <nav class="segments" aria-label="登录入口">
-        <a href="/login.html">患者登录</a>
-        <a href="/login.html?staff">院内端</a>
-    </nav>
-    <form id="loginForm">
-        <div class="field">
-            <label class="label" for="account">账号</label>
-            <input id="account" class="input" name="username" autocomplete="username" required maxlength="32" value="PATIENT.1" aria-describedby="accountHint">
-        </div>
-        <div class="field">
-            <label class="label" for="code">访问码</label>
-            <input id="code" class="input" name="password" type="password" required autocomplete="current-password" placeholder="请输入访问码" maxlength="128">
-            <p class="small" id="loginError" role="alert" hidden></p>
-        </div>
-        <button class="btn btn-block" type="submit">登录</button>
-    </form>
-    <details class="muted">
-        <summary>忘记访问码？</summary>
-        <p id="accountHint">可使用 PATIENT.1、PATIENT.2 或 PATIENT.3</p>
-        <p>请向演示管理员获取访问码。管理员可在运行目录的 <code>keys/accounts.properties</code> 中查看账号，将对应整行粘贴到访问码框即可自动填入账号。</p>
-    </details>
+<main class="signin-layout">
+    <section class="campus">
+        <h1><img src="/logo.svg" alt="" width="52">清和医院</h1>
+        <p>智能导诊与预约服务</p>
+    </section>
+    <section class="signin-card">
+        <h2>欢迎登录</h2>
+        <nav class="segments" aria-label="登录入口">
+            <a href="/login.html">患者登录</a>
+            <a href="/login.html?staff">院内端</a>
+        </nav>
+        <form id="loginForm">
+            <div class="field">
+                <label class="label" for="account">账号</label>
+                <input id="account" class="input" name="username" autocomplete="username" required maxlength="32" placeholder="请输入账号">
+            </div>
+            <div class="field">
+                <label class="label" for="code">访问码</label>
+                <input id="code" class="input" name="password" type="password" required autocomplete="current-password" placeholder="请输入访问码" maxlength="128">
+                <p class="small" id="loginError" role="alert" hidden></p>
+            </div>
+            <button class="btn btn-block" type="submit">登录</button>
+        </form>
+        <footer>导诊建议仅供参考，请以医师诊断为准</footer>
+    </section>
 </main>
-<footer>教学演示系统 · 就医引导不构成医学诊断</footer>
 <script src="/session.js"></script>
 </body>
 </html>

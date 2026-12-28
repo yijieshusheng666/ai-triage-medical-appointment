@@ -39,10 +39,6 @@ const portal = (() => {
         const code = login.elements.password;
         const error = document.querySelector("#loginError");
         document.querySelector(`.segments a[href="${loginPage}"]`).setAttribute("aria-current", "page");
-        if (staff) {
-            document.querySelector("#accountHint").textContent = "医师 DOCTOR.1、分诊台 NURSE.201、门诊管理 MANAGER.301、系统管理 ADMIN.401";
-            account.value = "DOCTOR.1";
-        }
         code.addEventListener("input", () => {
             const line = code.value.trim().match(/^([A-Za-z]+\.\d+)=(.+)$/);
             if (line) {
@@ -58,7 +54,7 @@ const portal = (() => {
             try {
                 const [role, id] = account.value.trim().toUpperCase().split(".");
                 if (!Object.hasOwn(roles, role) || !/^\d+$/.test(id) || account.value.trim().split(".").length !== 2) {
-                    throw new Error("请按提示填写完整账号");
+                    throw new Error("账号格式有误，请检查后重试");
                 }
                 await request("/api/session", {method: "POST", body: {role, userId: Number(id), code: code.value.trim()}});
                 location.replace(role === "PATIENT" ? "/" : "/staff.html");

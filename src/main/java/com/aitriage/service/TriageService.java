@@ -104,7 +104,7 @@ public class TriageService {
         auditService.log(auth.auditId(), "TRIAGE_CREATE", "TRIAGE_SESSION", session.getId());
 
         String notice = modelAvailable ? null
-                : "智能分析未完成，智能追问不可用；已按规则给出科室与急诊判断，请参考常见症状指引。";
+                : "智能分析未完成，智能追问不可用。当前导诊建议仅供参考。";
         if (!modelAvailable) {
             TriageResultView view = advise(session, elements, notice);
             return new TriageTurnResponse(session.getId(), view.status(), List.of(), view, notice);
@@ -152,7 +152,7 @@ public class TriageService {
         saveElements(session, elements);
 
         if (!modelAvailable) {
-            String notice = "智能分析未完成，智能追问不可用；已按规则给出科室与急诊判断，请参考常见症状指引。";
+            String notice = "智能分析未完成，智能追问不可用。当前导诊建议仅供参考。";
             sessionRepository.save(session);
             TriageResultView view = advise(session, elements, notice);
             return new TriageTurnResponse(sessionId, view.status(), List.of(), view, notice);

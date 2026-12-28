@@ -3,6 +3,7 @@
    ============================================================ */
 
 body.staff {
+  min-width: 1024px;
   background: var(--canvas);
 }
 
@@ -229,90 +230,11 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
   margin: var(--sp-4) 0 var(--sp-2);
 }
 
-/* ---------- 配置说明 ---------- */
-.config-list {
-  margin: var(--sp-3) 0 0;
-  padding-left: 1.1rem;
-  display: grid;
-  gap: 6px;
-  font-size: var(--fs-sm);
-}
-
-code {
-  padding: 1px 6px;
-  border-radius: 4px;
-  background: var(--surface-alt);
-  border: 1px solid var(--line);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 0.85em;
-}
-
-/* ---------- 窄屏降级 ---------- */
-@media (max-width: 900px) {
-  .console { grid-template-columns: 1fr; }
-
-  .side {
-    position: static;
-    height: auto;
-    border-right: 0;
-    border-bottom: 1px solid var(--line);
-  }
-
-  .side__nav {
-    grid-auto-flow: column;
-    grid-auto-columns: max-content;
-    overflow-x: auto;
-    padding: var(--sp-2) var(--sp-3);
-  }
-
-  .side__foot { position: absolute; right: 4px; top: 0; border: none; }
-  #logout { width: auto; }
-  .main { padding: 0; }
-  .topbar { position: static; padding: var(--sp-3) var(--sp-4); }
-  .content { padding: var(--sp-4); }
-}
-
 .side, .content, .panel, .card, .list, .table-wrap { min-width: 0; }
 #quotaSummary { margin-bottom: var(--sp-4); }
 .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .kpi--ok { background: var(--brand-50); border-color: var(--brand-200); }
 .kpi__label, .filters .label { font-size: var(--fs-sm); }
-@media (max-width: 640px) {
-  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .kpi { padding: var(--sp-3); }
-  .topbar { flex-wrap: wrap; gap: 10px; }
-  .filters .field { flex: 1 1 140px; min-width: 0; }
-  .filters .input, .filters .select { min-width: 0; min-height: 44px; }
-  .btn-sm { min-height: 44px; }
-}
-
 .table-wrap table { min-width: 670px; }
 #staffScheduleList .table-wrap table { min-width: 750px; }
 #staffScheduleList td:first-child { white-space: nowrap; }
-@media (max-width: 640px) {
-  #staffScheduleList .table-wrap { border: 0; }
-  #staffScheduleList .table-wrap table { display: block; min-width: 0; }
-  #staffScheduleList thead { display: none; }
-  #staffScheduleList tbody { display: grid; gap: 12px; }
-  #staffScheduleList tr {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    border: 1px solid var(--line);
-    border-radius: var(--r-md);
-    padding: 12px;
-  }
-  .metrics { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
-  .side__brand small { display: none; }
-  #logout::before { display: none; }
-  #scheduleToolbar { width: 100%; gap: 7px; }
-  #scheduleToolbar .field { flex: 1 1 95px; }
-  #scheduleToolbar :is(.input,.select) { padding-inline: 5px; font-size: .8rem; min-height: 44px; max-width: none; }
-  #staffScheduleList td { border: 0; padding: 4px; height: auto; }
-  #staffScheduleList td:nth-child(3) { grid-row: 2; }
-  #staffScheduleList td:nth-child(4)::before { content: "已约 "; }
-  #staffScheduleList td:nth-child(5) { grid-row: 3; }
-  #staffScheduleList td:nth-child(6) { text-align: right; }
-  #staffScheduleList td:last-child { grid-column: span 2; }
-  .schedule-actions button { min-height: 40px; padding-inline: 10px; }
-}

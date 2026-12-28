@@ -179,7 +179,7 @@ public class ScheduleService {
         Map<Long, Department> departments = departmentRepository.findAll().stream()
                 .collect(Collectors.toMap(Department::getId, Function.identity()));
         return new ScheduleUpdateResponse(toView(schedule, doctors, departments), affected, alternatives,
-                suspended ? "停诊处理完成，已生成通知记录，涉及 " + affected.size() + " 名已约患者；退号不计爽约。" : "号源已更新");
+                suspended ? "停诊完成，涉及 " + affected.size() + " 名已约患者；退号不计爽约。" : "号源已更新");
     }
 
     public Schedule lock(Long id) {

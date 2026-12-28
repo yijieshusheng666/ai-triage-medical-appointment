@@ -17,27 +17,39 @@ def exercise(url, accounts):
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel=os.getenv("BROWSER_CHANNEL", "chrome"), headless=True)
 
-        def login(account, mobile=False):
-            page = browser.new_page(viewport={"width": 390 if mobile else 1280, "height": 844})
+        def check_page_copy(page):
+            text = page.locator("body").text_content()
+            assert not re.search(r"演示|教学|示例地址|配置说明|运行目录|accounts\.properties|AITRIAGE_|(?:PATIENT|DOCTOR|ADMIN|NURSE|MANAGER)\.\d+", text), page.url
+
+        def login(account):
+            page = browser.new_page(viewport={"width": 1366, "height": 844})
             page.on("pageerror", lambda error: errors.append(str(error)))
             page.on("dialog", lambda dialog: dialog.accept())
             page.goto(url + ("/" if account.startswith("PATIENT.") else "/staff.html"))
+            expect(page.locator("#account")).to_have_value("")
+            check_page_copy(page)
             page.fill("#code", account + "=" + accounts[account])
             page.press("#code", "Enter")
             expect(page.locator("#homeHello" if account.startswith("PATIENT.") else "#logout")).to_be_visible()
+            check_page_copy(page)
             return page
 
         def check_width(page):
             assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), page.url
 
-        patient = login("PATIENT.1", mobile=True)
+        patient = login("PATIENT.1")
         expect(patient.locator("#homeNext")).to_contain_text("张明")
         check_width(patient)
+        patient.locator("#homeReports .recent-report").first.click()
+        expect(patient.locator("#reportDetailCard")).to_be_visible()
+        patient.go_back()
+        expect(patient.locator("#homeHello")).to_be_visible()
         patient.click("[data-go=triage]")
         patient.fill("#answerInput", "胸痛半小时不缓解，出冷汗")
         patient.press("#answerInput", "Enter")
         expect(patient.locator(".call-btn")).to_have_attribute("href", "tel:120")
         expect(patient.locator("#goBookingFromTriage")).to_have_count(0)
+        check_page_copy(patient)
         patient.click("#restartTriage")
         patient.fill("#answerInput", "咳嗽")
         patient.click("#sendAnswer")
@@ -46,6 +58,8 @@ def exercise(url, accounts):
         check_width(patient)
         patient.click('[data-dept-name="心血管内科"]')
         patient.click('[data-doctor-id="1"]')
+        expect(patient.locator("#doctorList")).to_be_visible()
+        patient.set_viewport_size({"width": 1024, "height": 768})
         date = patient.locator(".date-chip").nth(2)
         visit_date = date.get_attribute("data-date")
         date.click()
@@ -56,6 +70,7 @@ def exercise(url, accounts):
         expect(patient.locator("#reviewSlot")).to_contain_text(visit_time)
         patient.click("#reviewSlot")
         expect(patient.locator("#bookSummary")).to_contain_text(visit_time)
+        check_page_copy(patient)
         patient.click("#confirmBook")
         expect(patient.locator("#credential")).to_contain_text(visit_date)
         expect(patient.locator("#credential")).to_contain_text(visit_time)
@@ -85,7 +100,7 @@ def exercise(url, accounts):
         expect(patient.locator("#doctorList")).to_contain_text("张明")
         row.locator("[data-reopen]").click()
         expect(row.locator("[data-suspend-id]")).to_be_visible()
-        manager.set_viewport_size({"width": 390, "height": 844})
+        manager.set_viewport_size({"width": 1024, "height": 844})
         check_width(manager)
         manager.route("**/api/stats/appointments?*", lambda route: route.fulfill(
             status=503, json={"code": 503, "message": "统计暂不可用"}), times=1)
@@ -99,7 +114,7 @@ def exercise(url, accounts):
         patient.locator("[data-report-id]").first.click()
         expect(patient.locator("#reportReadingCard")).to_be_visible()
         check_width(patient)
-        patient.click("#backReports")
+        expect(patient.locator("#reportSelector")).to_be_visible()
         patient.select_option("#reportVisitor", index=1)
         expect(patient.locator("#reportReadingCard")).to_be_hidden()
         patient.click("#elderToggle")

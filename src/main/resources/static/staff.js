@@ -26,7 +26,6 @@
         patients: "预约患者",
         reports: "报告查看",
         stats: "统计报表",
-        config: "接口与模型配置",
     };
 
     const ICON = {
@@ -100,7 +99,7 @@
         if (state.role === "DOCTOR") return ["schedules", "patients", "reports", "stats"];
         if (state.role === "NURSE") return ["schedules", "patients", "stats"];
         if (state.role === "MANAGER") return ["schedules", "patients", "stats"];
-        return ["stats", "config"];
+        return ["stats"];
     }
 
     function applyRole() {
@@ -109,13 +108,6 @@
             button.hidden = !allowed.includes(button.dataset.tab);
         });
         $("#deptFilterWrap").hidden = state.role === "DOCTOR";
-        const notices = {
-            DOCTOR: "当前为医师角色：仅可见本人排班、本人接诊患者的预约与报告；可填写复诊建议。",
-            NURSE: "当前为分诊台角色：可查询本院预约、协助现场签到；不可查看报告内容。",
-            MANAGER: "当前为门诊管理角色：可管理号源与停诊、查询预约与统计；不可查看报告内容。",
-            ADMIN: "当前为系统管理员角色：可查看统计与接口/模型配置；不可查看患者病历与报告内容。",
-        };
-        $("#roleNotice").innerHTML = `${ICON.shield}<span>${esc(notices[state.role])}</span>`;
     }
 
     function activateTab(name) {
@@ -172,7 +164,7 @@
         if (queryId !== state.scheduleQuery) return;
         let html = "";
         if (data.degraded) {
-            html += `<div class="note note-warn" style="margin-bottom: var(--sp-3);">${ICON.alert}<span>${esc(data.notice || "号源服务降级")}（缓存更新时间：${esc(formatDateTime(data.cachedAt))}）</span></div>`;
+            html += `<div class="note note-warn" style="margin-bottom: var(--sp-3);">${ICON.alert}<span>${esc(data.notice || "号源暂未更新，请稍后重试")}</span></div>`;
         }
         html += renderScheduleTable(data.items || [], state.role === "MANAGER");
         container.innerHTML = html;
@@ -244,7 +236,7 @@
         const data = await api(`/api/schedules/${id}`, {method: "PUT", body: {status: "SUSPENDED"}});
         const affected = data.affected || [];
         const alternatives = data.alternatives || [];
-        toast(`停诊完成，已生成通知记录，共涉及 ${affected.length} 名已约患者`);
+        toast(`停诊完成，涉及 ${affected.length} 名已约患者`);
         const detail = `
             <div class="note note-warn" style="margin-bottom: var(--sp-3);">
                 ${ICON.alert}
@@ -289,7 +281,7 @@
                     <strong>导诊：</strong>${esc(appointment.triage.deptFirst)} · ${urgencyTag(appointment.triage.urgency, appointment.triage.urgencyLabel)}
                     <br><span class="xs">${esc(appointment.triage.reason || "")}</span>
                     ${(appointment.triage.ruleHits || []).length
-                        ? `<br><span class="xs muted">规则：${appointment.triage.ruleHits.map((hit) => esc(hit.id)).join("、")}</span>` : ""}</span>
+                        ? `<br><span class="xs muted">判断依据：${appointment.triage.ruleHits.map((hit) => esc(hit.name)).join("、")}</span>` : ""}</span>
                 </div>` : "";
             const followUp = appointment.followUp ? `
                 <div class="note note-warn">
@@ -493,7 +485,7 @@
                 <div class="kpi kpi--warn"><div class="kpi__label">爽约率</div><div class="kpi__value">${data.checkedIn + data.missed ? percent(data.noShowRate) : "—"}</div></div>
                 <div class="kpi"><div class="kpi__label">爽约数</div><div class="kpi__value">${esc(data.missed)}</div></div>
             </div>
-            <p class="small muted">${esc(data.from)} 至 ${esc(data.to)} · 号源使用率按已约占总量计算。爽约率 = 爽约数 ÷（已签到数 + 爽约数），无到诊结果时显示“—”。</p>
+            <p class="small muted">${esc(data.from)} 至 ${esc(data.to)}</p>
             ${table(data.byDepartment, "按科室")}
             ${table(data.byPeriod, "按时段")}
             ${table(data.byDoctor, "按医师")}

@@ -32,10 +32,6 @@
                 <svg class="ic" aria-hidden="true"><use href="/icons.svg#chart"/></svg>
                 统计报表
             </button>
-            <button type="button" data-tab="config" hidden>
-                <svg class="ic" aria-hidden="true"><use href="/icons.svg#settings"/></svg>
-                接口与模型配置
-            </button>
         </nav>
 
         <div class="side__foot">
@@ -61,7 +57,6 @@
             </div>
         </header>
         <div class="content">
-            <div id="roleNotice" class="sr-only"></div>
             <section id="panel-schedules" class="panel">
                 <div>
                     <div id="scheduleFeedback" role="status"></div>
@@ -78,7 +73,6 @@
                             刷新
                         </button>
                     </div>
-                    <p class="small muted" style="margin-bottom: var(--sp-3);">医师仅可见本人接诊患者的预约与导诊记录；分诊台与门诊管理可见本院预约状态，不可见报告内容。</p>
                     <div class="filters">
                         <div class="field">
                             <label for="patientSearch" class="label">查找预约</label>
@@ -105,7 +99,6 @@
                     <div class="card-head">
                         <h2 class="card-title">报告查看</h2>
                     </div>
-                    <p class="small muted" style="margin-bottom: var(--sp-3);">医师仅可查看本人接诊患者的报告；报告查看与解读查看均记录审计日志。</p>
                     <div class="filters">
                         <div class="field">
                             <label class="sr-only" for="staffReportVisitor">选择患者</label>
@@ -142,24 +135,6 @@
                     <div id="staffStats"></div>
                 </div>
             </section>
-
-            <section id="panel-config" class="panel" hidden>
-                <div class="card">
-                    <div class="card-head">
-                        <h2 class="card-title">接口与模型配置</h2>
-                    </div>
-                    <p class="small">系统管理员具备接口与模型配置权限（文档表 2-2）。本版配置通过外部文件与环境变量管理，不在页面中开放敏感配置的在线编辑：</p>
-                    <ul class="config-list">
-                        <li>急诊规则库：<code>rules/emergency-rules.json</code>（修改后即时生效，重启不影响版本记录）</li>
-                        <li>科室症状映射：<code>rules/department-mapping.json</code></li>
-                        <li>报告指标映射：<code>rules/report-indicator-mapping.json</code></li>
-                        <li>提示词模板：<code>rules/prompts/*.md</code></li>
-                        <li>加密密钥：环境变量 <code>AITRIAGE_ENC_KEY</code></li>
-                        <li>模型模式：环境变量 <code>AITRIAGE_MODEL_MODE</code>（local/off）</li>
-                    </ul>
-                    <p class="small muted" style="margin-top: var(--sp-3);">系统管理员无患者病历查看权，不能访问报告内容。</p>
-                </div>
-            </section>
         </div>
     </main>
 </div>
@@ -187,11 +162,11 @@
         <p class="small muted" id="advicePatient"></p>
         <div class="field" style="margin-top: var(--sp-3);">
             <label class="label" for="adviceText">复诊建议</label>
-            <textarea id="adviceText" maxlength="1000" class="textarea" placeholder="例如：建议两周后复查，如症状加重请及时就诊。"></textarea>
+            <textarea id="adviceText" maxlength="1000" class="textarea" placeholder="请输入复诊建议"></textarea>
         </div>
         <div class="field" style="margin-top: var(--sp-3);">
             <label class="label" for="adviceHint">建议复诊时间</label>
-            <input id="adviceHint" maxlength="100" class="input" placeholder="例如：两周内">
+            <input id="adviceHint" maxlength="100" class="input" placeholder="请输入复诊时间">
         </div>
         <div class="dialog-actions">
             <button type="button" class="btn btn-ghost" data-close-dialog="adviceDialog">取消</button>

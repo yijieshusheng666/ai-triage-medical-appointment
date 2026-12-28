@@ -66,7 +66,7 @@ his:
   breaker:
     failure-threshold: 10
     open-seconds: 300
-  degraded-notice: "号源同步服务暂不可用，当前展示缓存号源，可能不准确；提交预约时将再次校验。"
+  degraded-notice: "号源暂未更新，剩余名额以提交预约时为准。"
 
 appointment:
   idempotency-required: true

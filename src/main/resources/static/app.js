@@ -229,7 +229,7 @@
         button.disabled = true;
         try {
             await api("/api/visitors", {method: "POST", body: {name, idCard, phone, relation}});
-            toast("绑定成功，实名信息已加密保存");
+            toast("就诊人已绑定");
             $("#visitorName").value = "";
             $("#visitorIdCard").value = "";
             $("#visitorPhone").value = "";
@@ -244,8 +244,19 @@
 
     /* ---------------- 导航 ---------------- */
 
+    function routeTo(name) {
+        if (location.hash !== "#" + name) history.pushState(null, "", "#" + name);
+    }
+
+    function showRoute() {
+        const route = location.hash.slice(1);
+        if (["reports", "appointments", "visitors"].includes(route)) openMine(route);
+        else switchTab(["triage", "booking", "mine"].includes(route) ? route : "home");
+    }
+
     function switchTab(name) {
-        $$("nav.tabbar button").forEach((button) => {
+        if (name !== "mine") routeTo(name);
+        $$("nav.primary button").forEach((button) => {
             if (button.dataset.tab === name) {
                 button.setAttribute("aria-current", "page");
             } else {
@@ -256,7 +267,10 @@
             panel.hidden = panel.id !== `panel-${name}`;
         });
         window.scrollTo(0, 0);
-        if (name === "home") loadAppointments().catch(handleError);
+        if (name === "home") {
+            portal.withRetry("#homeNext", fetchAppointments)().catch(handleError);
+            loadHomeReports().catch(handleError);
+        }
         if (name === "mine") {
             const active = $(".segmented button[aria-selected='true']");
             switchSub(active ? active.dataset.sub : "appointments");
@@ -267,6 +281,7 @@
     }
 
     function switchSub(name) {
+        routeTo(name);
         $$(".segmented button").forEach((button) => {
             button.setAttribute("aria-selected", String(button.dataset.sub === name));
         });
@@ -291,7 +306,22 @@
 
     /* ---------------- 首页 ---------------- */
 
+    const loadHomeReports = portal.withRetry("#homeReports", async () => {
+        const visitor = state.visitors.find(v => v.relation === "SELF") || state.visitors[0];
+        const reports = visitor ? await api(`/api/reports?visitorId=${visitor.id}`) : [];
+        $("#homeReports").innerHTML = reports.slice(0, 2).map(report => `
+            <button class="recent-report" data-open-report="${report.id}" data-visitor="${visitor.id}">
+                <span class="paper">${icon("doc")}</span>
+                <span><strong>${esc(report.type)}</strong><small>${esc(visitor.name)} · ${esc(formatDateTime(report.publishedAt))}</small></span>
+                <span class="tag ${report.abnormalFlag ? "tag-danger" : "tag-brand"}">${report.abnormalFlag ? "有异常项" : "已发布"}</span>
+                ${icon("chevron","ic-sm muted")}
+            </button>`).join("") || emptyState("暂无已发布报告");
+    });
+
     function renderHome() {
+        $("#today").textContent = new Intl.DateTimeFormat("zh-CN", {
+            dateStyle: "full", timeZone: "Asia/Shanghai"
+        }).format(new Date());
         const hour = new Date().getHours();
         const greet = hour < 6 ? "凌晨好" : hour < 11 ? "早上好" : hour < 14 ? "中午好" : hour < 18 ? "下午好" : "晚上好";
         $("#homeHello").textContent = `${greet}，${state.patientName}`;
@@ -311,13 +341,20 @@
             container.innerHTML = emptyState("暂无待就诊的预约", `<button type="button" class="btn btn-soft btn-sm" data-go="booking">去挂号</button>`);
             return;
         }
-        const [, month, day] = next.date.split("-");
         container.innerHTML = `
             <button class="next-visit" data-quick="appointments">
-                <span class="bar"><strong>${esc(next.deptName)} · ${esc(next.doctorName)} ${esc(next.doctorTitle)}</strong>${statusTag(next.status)}</span>
-                <span>${icon("calendar", "ic-sm")} ${Number(month)}月${Number(day)}日 ${weekdayLabel(next.date)} ${esc(next.visitTime || next.periodLabel)}</span>
-                <span class="bar">${esc(next.location || "以院内指引为准")} · ${next.queueNo ? `已签到，排队号 ${esc(next.queueNo)}` : "请提前15分钟到院"} ${icon("chevron","ic-sm")}</span>
-            </button>`;
+                ${doctorPhoto(next.doctorId)}
+                <span class="visit-body">
+                    <strong>${esc(next.deptName)} · ${esc(next.doctorName)} <small>${esc(next.doctorTitle)}</small></strong>
+                    <span>${icon("calendar", "ic-sm")} ${esc(next.date)} ${weekdayLabel(next.date)} ${esc(next.visitTime || next.periodLabel)}</span>
+                    <span>${icon("location","ic-sm")} ${esc(next.location || "以院内指引为准")}</span>
+                </span>
+                ${statusTag(next.status)}
+            </button>
+            <div class="bar visit-foot">
+                <span>就诊人　${esc(next.visitorName)}　·　${next.queueNo ? `候诊号 ${esc(next.queueNo)}` : "请提前15分钟到院"}</span>
+                <button class="more" data-quick="appointments">查看预约</button>
+            </div>`;
     }
 
     function showReminders() {
@@ -448,7 +485,7 @@
         $("#triageResult").innerHTML = "";
         renderCollected();
         setComposerMode("idle");
-        appendMessage("你好，我是 AI 导诊助手。请用一句话描述主要不适，例如“这两天胸口闷，爬楼特别喘”，我会根据需要继续追问，最多 5 轮。", "ai");
+        appendMessage("你好，请问哪里不舒服？这种情况持续多久了？", "ai");
     }
 
     async function startTriage(text) {
@@ -561,20 +598,11 @@
         state.pendingQuestions = [];
         setComposerMode("done");
         renderCollected(result.symptomNames);
-        const chat = $("#chat");
-        const complaint = chat.querySelector(".msg--user");
-        if (complaint) {
-            const history = document.createElement("details");
-            history.innerHTML = "<summary>查看问诊记录</summary>";
-            history.append(...chat.children);
-            chat.append(history, complaint);
-            chat.scrollTop = 0;
-        }
+        scrollChat();
         renderTriageResult(result);
         const card = $("#triageResultCard");
         card.hidden = false;
-        if (result.emergency) card.scrollIntoView({block: "start"});
-        else window.scrollTo(0, 0);
+        if (!$("#panel-triage").hidden) window.scrollTo(0, 0);
     }
 
     function renderTriageResult(result) {
@@ -582,7 +610,7 @@
         state.triageDeptId = result.deptFirst.id;
         state.triageDeptName = result.deptFirst.name;
         const ruleHtml = (result.ruleHits || []).length
-            ? `<div><dt>命中依据</dt><dd class="xs muted">${result.ruleHits.map((rule) => `${esc(rule.id)} ${esc(rule.name)}`).join("；")}</dd></div>`
+            ? `<div><dt>判断依据</dt><dd class="xs muted">${result.ruleHits.map((rule) => esc(rule.name)).join("；")}</dd></div>`
             : "";
 
         $("#urgency").innerHTML = urgencyTag(result.urgency, result.urgencyLabel);
@@ -603,14 +631,11 @@
                     <a class="call-btn" href="tel:${esc(result.emergency.callNumber)}">${icon("phone")}拨打 ${esc(result.emergency.callNumber)}</a>
                     <dl class="kv">
                         ${ruleHtml}
-                        <div><dt>示例地址</dt><dd>${esc(result.emergency.address)}</dd></div>
-                        <div><dt>示例路线</dt><dd>${esc(result.emergency.route)}</dd></div>
                     </dl>
                     <div>
                         <div class="label">来院途中注意事项</div>
                         <ul class="precaution-list">${(result.emergency.precautions || []).map((item) => `<li>${esc(item)}</li>`).join("")}</ul>
                     </div>
-                    <p class="small">以上地址和路线仅供演示，请勿据此导航。</p>
                     <button type="button" class="btn btn-ghost" id="overrideEmergencyBooking">我仍要预约门诊</button>
                 </div>
             `;
@@ -684,6 +709,29 @@
         container.innerHTML = html || emptyState("没有匹配的科室");
     }
 
+    function chooseDepartment() {
+        $("#deptSearch").value = "";
+        if (state.departmentsLoaded) renderDepartments();
+        state.selectedDeptId = null;
+        state.selectedDoctorId = null;
+        $("#deptCard").classList.remove("is-compact");
+        $("#doctorCard").hidden = true;
+        $("#doctorCard").classList.remove("is-compact");
+        $("#slotCard").hidden = true;
+        $("#credentialCard").hidden = true;
+        $$("#deptTree .dept-btn").forEach((button) => button.setAttribute("aria-pressed", "false"));
+        setBookingStep("dept");
+    }
+
+    function chooseDoctor() {
+        state.selectedDoctorId = null;
+        $("#doctorCard").classList.remove("is-compact");
+        $("#slotCard").hidden = true;
+        $("#credentialCard").hidden = true;
+        $$("#doctorList .doctor").forEach((button) => button.setAttribute("aria-pressed", "false"));
+        setBookingStep("doctor");
+    }
+
     function setBookingStep(step) {
         window.scrollTo(0, 0);
         $("#bookingDock").hidden = true;
@@ -715,7 +763,6 @@
         state.selectedDeptId = Number(deptId);
         state.selectedDeptName = deptName;
         $("#doctorCard").classList.remove("is-compact");
-        $("#doctorPicked").hidden = true;
         state.selectedDoctorId = null;
         state.selectedDate = null;
         $$("#deptTree .dept-btn").forEach((button) => {
@@ -726,8 +773,6 @@
         $("#slotCard").hidden = true;
         $("#credentialCard").hidden = true;
         $("#deptCard").classList.add("is-compact");
-        $("#deptPicked").hidden = false;
-        $("#deptPickedName").textContent = deptName;
         setBookingStep("doctor");
         const container = $("#doctorList");
         container.innerHTML = skeleton(2);
@@ -779,13 +824,9 @@
         $("#credentialCard").hidden = true;
         setBookingStep("slot");
         const doctor = state.doctors.find(item => item.id === state.selectedDoctorId);
-        $("#slotDoctorName").innerHTML = `${doctorPhoto(doctor.id)}
-            <div><strong>${esc(doctor.name)}</strong>
-            <p>${esc(doctor.title)} · ${esc(state.selectedDeptName)}</p>
-            ${doctor.expertise ? `<span>擅长：${esc(doctor.expertise)}</span>` : ""}</div>`;
+        $("#slotDoctorName").innerHTML = `<h2>选择就诊时间</h2>
+            <span>${esc(state.selectedDeptName)} · ${esc(doctor.name)} ${esc(doctor.title)}</span>`;
         $("#doctorCard").classList.add("is-compact");
-        $("#doctorPicked").hidden = false;
-        $("#doctorPickedName").textContent = doctor.name;
         $("#dateStrip").innerHTML = "";
         $("#scheduleList").innerHTML = skeleton(2);
         await loadSchedules(state.selectedDoctorId);
@@ -802,7 +843,7 @@
         const notice = $("#scheduleNotice");
         if (data.degraded) {
             notice.hidden = false;
-            notice.innerHTML = `${icon("alert")}<span>${esc(data.notice || "号源服务降级")}（缓存更新时间：${esc(formatDateTime(data.cachedAt))}）</span>`;
+            notice.innerHTML = `${icon("alert")}<span>${esc(data.notice || "号源暂未更新，请稍后重试")}</span>`;
         } else {
             notice.hidden = true;
         }
@@ -917,7 +958,7 @@
                 </div>
                 <div class="small muted" style="margin-top: 4px;">
                     ${esc(schedule.deptName)} · ${esc(schedule.doctorName)}<br>
-                    就诊地点：${esc(schedule.location || "以院内指引为准")} · 演示费用 ¥${schedule.fee}<br>
+                    就诊地点：${esc(schedule.location || "以院内指引为准")} · 预计费用 ¥${schedule.fee}<br>
                     退改截止时间为就诊当日 ${schedule.period === "AM" ? "08:00" : "14:00"}
                 </div>
             </div>
@@ -1013,7 +1054,7 @@
                     ${triage}
                     ${warning}
                     <div class="row">
-                        <button type="button" class="btn btn-ghost btn-sm" id="addCalendar">${icon("calendar", "ic-sm")}加入手机日历</button>
+                        <button type="button" class="btn btn-ghost btn-sm" id="addCalendar">${icon("calendar", "ic-sm")}导出日历</button>
                         <button type="button" class="btn btn-soft btn-sm" data-quick="appointments">查看我的预约</button>
                     </div>
                 </div>
@@ -1060,7 +1101,6 @@
 
     async function jumpToBooking(deptId, deptName, doctorId) {
         switchTab("booking");
-        if (!state.departmentsLoaded) await loadDepartments();
         await selectDept(deptId, deptName);
         if (doctorId) await selectDoctor(doctorId);
     }
@@ -1230,7 +1270,9 @@
     const loadReports = portal.withRetry("#reportList", fetchReports);
 
     async function fetchReports() {
-        $("#reportSelector").hidden = false;
+        const openId = state.openReportId;
+        state.openReportId = null;
+        const requestId = state.reportRequest = Symbol();
         const select = $("#reportVisitor");
         if (!select.value && state.visitors[0]) select.value = String(state.visitors[0].id);
         const visitorId = Number(select.value);
@@ -1245,7 +1287,7 @@
         $("#reportReadingCard").hidden = true;
         state.selectedReportId = null;
         const reports = await api(`/api/reports?visitorId=${encodeURIComponent(visitorId)}`);
-        if (visitorId !== state.reportVisitorId) return;
+        if (requestId !== state.reportRequest || visitorId !== state.reportVisitorId) return;
         if (!reports.length) {
             container.innerHTML = emptyState("暂无已发布报告");
             return;
@@ -1257,11 +1299,13 @@
                     <span class="report-card__title">${esc(report.type)}
                         ${report.abnormalFlag ? '<span class="tag tag-danger">有异常项</span>' : '<span class="tag tag-ok">未见异常</span>'}
                     </span>
-                    <span class="report-card__meta">${esc(formatDateTime(report.publishedAt))} · 报告医师 ${esc(report.doctorName || "")} · 解读${report.readingAvailable ? "可查看" : "暂不可用"}</span>
+                    <span class="report-card__meta">${esc(formatDateTime(report.publishedAt))} · ${esc(report.doctorName || "")}</span>
                 </span>
                 ${icon("chevron", "ic-sm muted")}
             </button>
         `).join("");
+        const first = reports.find(report => String(report.id) === openId) || reports[0];
+        loadReportDetail(first.id).catch(handleError);
     }
 
     async function loadReportDetail(reportId) {
@@ -1273,7 +1317,12 @@
         card.hidden = false;
         $("#reportReadingCard").hidden = true;
         $("#reportDetail").innerHTML = skeleton(2);
-        const report = await api(`/api/reports/${reportId}`);
+        const report = await api(`/api/reports/${reportId}`).catch(error => {
+            if (Number(reportId) === state.selectedReportId) {
+                $("#reportDetail").innerHTML = emptyState("报告加载失败，请重新选择报告");
+            }
+            throw error;
+        });
         if (Number(reportId) !== state.selectedReportId) return;
         const items = report.items || [];
         const visitor = state.visitors.find(v => v.id === state.reportVisitorId);
@@ -1284,7 +1333,6 @@
             return `<div class="measurement"><span>${esc(item.name)}</span>
                 <span><strong>${esc(item.value)}</strong> <small>${esc(item.unit)}</small></span>${badge}</div>`;
         }).join("");
-        $("#reportSelector").hidden = true;
         $("#reportDetail").innerHTML = `
             <div class="bar"><h2>${esc(report.type)}</h2><span class="tag tag-brand">已发布</span></div>
             <p class="report-date">${esc(visitor?.name)} · ${icon("calendar","ic-sm")} ${esc(formatDateTime(report.publishedAt))}</p>
@@ -1296,7 +1344,12 @@
                 <p>${esc(report.conclusion)}</p><p>报告医师　${esc(report.doctorName)}</p>
             </details>`;
         window.scrollTo(0, 0);
-        await loadReading(reportId, report.criticalAlert);
+        await loadReading(reportId, report.criticalAlert).catch(error => {
+            if (Number(reportId) === state.selectedReportId) {
+                $("#reportReadingCard").hidden = false;
+                $("#reportReading").textContent = "解读暂不可用，请稍后重试。";
+            }
+        });
     }
 
     async function loadReading(reportId, shownAlert) {
@@ -1378,22 +1431,29 @@
 
     function bindEvents() {
         $("#notifications").addEventListener("click", showReminders);
-        $("#backReports").addEventListener("click", () => switchSub("reports"));
+        window.addEventListener("popstate", showRoute);
+        $("#homeReports").addEventListener("click", event => {
+            const item = event.target.closest("[data-open-report]");
+            if (!item) return;
+            $("#reportVisitor").value = item.dataset.visitor;
+            state.openReportId = item.dataset.openReport;
+            openMine("reports");
+        });
         $("#bookingBack").addEventListener("click", () => {
-            if (state.selectedDoctorId) $("#changeDoctor").click();
-            else if (state.selectedDeptId) $("#changeDept").click();
+            if (state.selectedDoctorId) chooseDoctor();
+            else if (state.selectedDeptId) chooseDepartment();
             else switchTab("home");
         });
         $("#bookingSearch").addEventListener("click", () => {
-            $("#changeDept").click();
+            chooseDepartment();
             $("#deptSearch").focus();
         });
         $("#bookingSteps").addEventListener("click", event => {
             const step = event.target.closest("li.done");
-            if (step) $(step.dataset.step === "dept" ? "#changeDept" : "#changeDoctor").click();
+            if (step) (step.dataset.step === "dept" ? chooseDepartment : chooseDoctor)();
         });
         $("#reviewSlot").addEventListener("click", () => openBookDialog(state.selectedSchedule.id));
-        $$("nav.tabbar button").forEach((button) => {
+        $$("nav.primary button").forEach((button) => {
             button.addEventListener("click", () => switchTab(button.dataset.tab));
         });
 
@@ -1408,7 +1468,7 @@
             if (quick) {
                 const target = quick.dataset.quick;
                 if (target === "depts") {
-                    $("#changeDept").click();
+                    chooseDepartment();
                     switchTab("booking");
                 } else {
                     openMine(target);
@@ -1453,7 +1513,7 @@
             $("#emergencyConfirm").checked = false;
             const notice = $("#triageLinkNotice");
             notice.hidden = false;
-            notice.innerHTML = `${icon("alert")}<span>已选择继续预约门诊。请在预约提交时再次勾选确认，系统将写入审计记录。</span>`;
+            notice.innerHTML = `${icon("alert")}<span>请在提交预约前再次确认急诊风险。</span>`;
             if ($("#bookDialog").open) {
                 toast("请勾选“我已了解急诊风险”后重新提交预约");
             } else {
@@ -1465,30 +1525,6 @@
         $("#confirmBook").addEventListener("click", () => confirmBook());
 
         $("#deptSearch").addEventListener("input", (event) => renderDepartments(event.target.value));
-
-        $("#changeDept").addEventListener("click", () => {
-            state.selectedDeptId = null;
-            state.selectedDoctorId = null;
-            $("#deptCard").classList.remove("is-compact");
-            $("#deptPicked").hidden = true;
-            $("#doctorCard").hidden = true;
-            $("#doctorCard").classList.remove("is-compact");
-            $("#doctorPicked").hidden = true;
-            $("#slotCard").hidden = true;
-            $("#credentialCard").hidden = true;
-            $$("#deptTree .dept-btn").forEach((button) => button.setAttribute("aria-pressed", "false"));
-            setBookingStep("dept");
-        });
-
-        $("#changeDoctor").addEventListener("click", () => {
-            state.selectedDoctorId = null;
-            $("#doctorCard").classList.remove("is-compact");
-            $("#doctorPicked").hidden = true;
-            $("#slotCard").hidden = true;
-            $("#credentialCard").hidden = true;
-            $$("#doctorList .doctor").forEach((button) => button.setAttribute("aria-pressed", "false"));
-            setBookingStep("doctor");
-        });
 
         $("#deptTree").addEventListener("click", (event) => {
             const button = event.target.closest("[data-dept-id]");
@@ -1612,11 +1648,13 @@
         try {
             await loadVisitors();
             state.patientName = state.visitors.find(v => v.relation === "SELF")?.name || "患者";
-            await Promise.all([
-                loadDepartments().catch(handleError),
-                loadAppointments().catch(handleError),
-            ]);
+            if (location.hash && location.hash !== "#home") loadAppointments().catch(handleError);
+            $("#initial").textContent = state.patientName.slice(0, 1);
+            $("#patientName").textContent = state.patientName;
             renderHome();
+            $("#homeNext").innerHTML = skeleton(1);
+            $("#homeReports").innerHTML = skeleton(2);
+            showRoute();
         } catch (error) {
             handleError(error);
         }
